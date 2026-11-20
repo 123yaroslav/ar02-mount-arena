@@ -18,3 +18,5 @@ pythonpath = [".", "case/metric/tests"]
 [tool.ruff]
 line-length = 140
 target-version = "py311"
+# пробы исследователя и снимки финалистов из журнала кампании хранятся как есть
+extend-exclude = ["case/campaigns/*/tools", "case/campaigns/*/finalists"]

@@ -1,0 +1,986 @@
+[
+ {
+  "protocol": "baseline",
+  "rtt_ms": 1.0,
+  "variant": "raw",
+  "ok": true,
+  "ops": 68899,
+  "wait": 82.96357686279387,
+  "cpu": 2.9804899999999996,
+  "by_op": {
+   "flush": {
+    "count": 1,
+    "wait": 0.001221071905931126
+   },
+   "listdir": {
+    "count": 1792,
+    "wait": 2.1769954674806873
+   },
+   "read": {
+    "count": 286,
+    "wait": 1.082833004464284
+   },
+   "stat": {
+    "count": 66820,
+    "wait": 79.70252731894296
+   }
+  },
+  "traffic": {
+   "to_server": {
+    "messages": 68899,
+    "payload_bytes": 4729488,
+    "wire_bytes": 9828014
+   },
+   "to_client": {
+    "messages": 68899,
+    "payload_bytes": 8196636,
+    "wire_bytes": 13491050
+   }
+  },
+  "violation": "",
+  "wall": 6.7
+ },
+ {
+  "protocol": "classic",
+  "rtt_ms": 1.0,
+  "variant": "raw",
+  "ok": true,
+  "ops": 68899,
+  "wait": 0.5732145303979491,
+  "cpu": 0.7997159999999999,
+  "by_op": {
+   "flush": {
+    "count": 1,
+    "wait": 0.0011483516047867681
+   },
+   "listdir": {
+    "count": 1792,
+    "wait": 0.25610786208908015
+   },
+   "read": {
+    "count": 286,
+    "wait": 0.31017536906365173
+   },
+   "stat": {
+    "count": 66820,
+    "wait": 0.005782947640430497
+   }
+  },
+  "traffic": {
+   "to_server": {
+    "messages": 288,
+    "payload_bytes": 23923,
+    "wire_bytes": 45235
+   },
+   "to_client": {
+    "messages": 288,
+    "payload_bytes": 1385363,
+    "wire_bytes": 1464293
+   }
+  },
+  "violation": "",
+  "wall": 2.5
+ },
+ {
+  "protocol": "s24",
+  "rtt_ms": 1.0,
+  "variant": "raw",
+  "ok": true,
+  "ops": 68899,
+  "wait": 0.2747845373864176,
+  "cpu": 0.935756,
+  "by_op": {
+   "flush": {
+    "count": 1,
+    "wait": 0.0
+   },
+   "listdir": {
+    "count": 1792,
+    "wait": 0.0
+   },
+   "read": {
+    "count": 286,
+    "wait": 0.2692846601437706
+   },
+   "stat": {
+    "count": 66820,
+    "wait": 0.005499877242646986
+   }
+  },
+  "traffic": {
+   "to_server": {
+    "messages": 75,
+    "payload_bytes": 33678,
+    "wire_bytes": 39624
+   },
+   "to_client": {
+    "messages": 75,
+    "payload_bytes": 1090943,
+    "wire_bytes": 1144409
+   }
+  },
+  "violation": "",
+  "wall": 2.6
+ },
+ {
+  "protocol": "baseline",
+  "rtt_ms": 20.0,
+  "variant": "raw",
+  "ok": true,
+  "ops": 68899,
+  "wait": 1588.5235143309383,
+  "cpu": 3.1673229999999997,
+  "by_op": {
+   "flush": {
+    "count": 1,
+    "wait": 0.02180067408062314
+   },
+   "listdir": {
+    "count": 1792,
+    "wait": 41.37675583159559
+   },
+   "read": {
+    "count": 286,
+    "wait": 7.3104209149692565
+   },
+   "stat": {
+    "count": 66820,
+    "wait": 1539.8145369102926
+   }
+  },
+  "traffic": {
+   "to_server": {
+    "messages": 68899,
+    "payload_bytes": 4729488,
+    "wire_bytes": 9828014
+   },
+   "to_client": {
+    "messages": 68899,
+    "payload_bytes": 8196636,
+    "wire_bytes": 13491050
+   }
+  },
+  "violation": "",
+  "wall": 7.1
+ },
+ {
+  "protocol": "classic",
+  "rtt_ms": 20.0,
+  "variant": "raw",
+  "ok": true,
+  "ops": 68899,
+  "wait": 6.865652952939957,
+  "cpu": 0.768972,
+  "by_op": {
+   "flush": {
+    "count": 1,
+    "wait": 0.022372811734179265
+   },
+   "listdir": {
+    "count": 1792,
+    "wait": 4.590037817379881
+   },
+   "read": {
+    "count": 286,
+    "wait": 2.137324407945048
+   },
+   "stat": {
+    "count": 66820,
+    "wait": 0.11591791588084951
+   }
+  },
+  "traffic": {
+   "to_server": {
+    "messages": 288,
+    "payload_bytes": 23923,
+    "wire_bytes": 45235
+   },
+   "to_client": {
+    "messages": 288,
+    "payload_bytes": 1385363,
+    "wire_bytes": 1464293
+   }
+  },
+  "violation": "",
+  "wall": 2.5
+ },
+ {
+  "protocol": "s24",
+  "rtt_ms": 20.0,
+  "variant": "raw",
+  "ok": true,
+  "ops": 68899,
+  "wait": 1.8230100335680173,
+  "cpu": 1.120658,
+  "by_op": {
+   "flush": {
+    "count": 1,
+    "wait": 0.0
+   },
+   "listdir": {
+    "count": 1792,
+    "wait": 0.0
+   },
+   "read": {
+    "count": 286,
+    "wait": 1.7935947295243544
+   },
+   "stat": {
+    "count": 66820,
+    "wait": 0.02941530404366285
+   }
+  },
+  "traffic": {
+   "to_server": {
+    "messages": 61,
+    "payload_bytes": 46465,
+    "wire_bytes": 51771
+   },
+   "to_client": {
+    "messages": 61,
+    "payload_bytes": 2576490,
+    "wire_bytes": 2697032
+   }
+  },
+  "violation": "",
+  "wall": 2.8
+ },
+ {
+  "protocol": "baseline",
+  "rtt_ms": 80.0,
+  "variant": "raw",
+  "ok": true,
+  "ops": 68899,
+  "wait": 6341.062342507756,
+  "cpu": 3.097634,
+  "by_op": {
+   "flush": {
+    "count": 1,
+    "wait": 0.0911039641177922
+   },
+   "listdir": {
+    "count": 1792,
+    "wait": 164.88222589727982
+   },
+   "read": {
+    "count": 286,
+    "wait": 26.931915770465366
+   },
+   "stat": {
+    "count": 66820,
+    "wait": 6149.157096875892
+   }
+  },
+  "traffic": {
+   "to_server": {
+    "messages": 68899,
+    "payload_bytes": 4729488,
+    "wire_bytes": 9828014
+   },
+   "to_client": {
+    "messages": 68899,
+    "payload_bytes": 8196636,
+    "wire_bytes": 13491050
+   }
+  },
+  "violation": "",
+  "wall": 7.0
+ },
+ {
+  "protocol": "classic",
+  "rtt_ms": 80.0,
+  "variant": "raw",
+  "ok": true,
+  "ops": 68899,
+  "wait": 26.627636697795438,
+  "cpu": 0.7936850000000001,
+  "by_op": {
+   "flush": {
+    "count": 1,
+    "wait": 0.09226768173463284
+   },
+   "listdir": {
+    "count": 1792,
+    "wait": 18.3051203415664
+   },
+   "read": {
+    "count": 286,
+    "wait": 7.787551359428122
+   },
+   "stat": {
+    "count": 66820,
+    "wait": 0.4426973150662856
+   }
+  },
+  "traffic": {
+   "to_server": {
+    "messages": 288,
+    "payload_bytes": 23923,
+    "wire_bytes": 45235
+   },
+   "to_client": {
+    "messages": 288,
+    "payload_bytes": 1385363,
+    "wire_bytes": 1464293
+   }
+  },
+  "violation": "",
+  "wall": 2.4
+ },
+ {
+  "protocol": "s24",
+  "rtt_ms": 80.0,
+  "variant": "raw",
+  "ok": true,
+  "ops": 68899,
+  "wait": 6.089973614137202,
+  "cpu": 1.0960219999999998,
+  "by_op": {
+   "flush": {
+    "count": 1,
+    "wait": 0.0
+   },
+   "listdir": {
+    "count": 1792,
+    "wait": 0.0
+   },
+   "read": {
+    "count": 286,
+    "wait": 5.998067232804574
+   },
+   "stat": {
+    "count": 66820,
+    "wait": 0.09190638133262817
+   }
+  },
+  "traffic": {
+   "to_server": {
+    "messages": 63,
+    "payload_bytes": 45893,
+    "wire_bytes": 51347
+   },
+   "to_client": {
+    "messages": 63,
+    "payload_bytes": 2521182,
+    "wire_bytes": 2639298
+   }
+  },
+  "violation": "",
+  "wall": 2.8
+ },
+ {
+  "protocol": "baseline",
+  "rtt_ms": 200.0,
+  "variant": "raw",
+  "ok": true,
+  "ops": 68899,
+  "wait": 15852.44549670647,
+  "cpu": 3.03384,
+  "by_op": {
+   "flush": {
+    "count": 1,
+    "wait": 0.2135473388589162
+   },
+   "listdir": {
+    "count": 1792,
+    "wait": 411.9051088505882
+   },
+   "read": {
+    "count": 286,
+    "wait": 66.92825042031836
+   },
+   "stat": {
+    "count": 66820,
+    "wait": 15373.398590096704
+   }
+  },
+  "traffic": {
+   "to_server": {
+    "messages": 68899,
+    "payload_bytes": 4729488,
+    "wire_bytes": 9828014
+   },
+   "to_client": {
+    "messages": 68899,
+    "payload_bytes": 8196636,
+    "wire_bytes": 13491050
+   }
+  },
+  "violation": "",
+  "wall": 6.6
+ },
+ {
+  "protocol": "classic",
+  "rtt_ms": 200.0,
+  "variant": "raw",
+  "ok": true,
+  "ops": 68899,
+  "wait": 66.5598937501906,
+  "cpu": 0.793725,
+  "by_op": {
+   "flush": {
+    "count": 1,
+    "wait": 0.2426322488143029
+   },
+   "listdir": {
+    "count": 1792,
+    "wait": 45.68914628389093
+   },
+   "read": {
+    "count": 286,
+    "wait": 19.43743932493596
+   },
+   "stat": {
+    "count": 66820,
+    "wait": 1.1906758925494012
+   }
+  },
+  "traffic": {
+   "to_server": {
+    "messages": 288,
+    "payload_bytes": 23923,
+    "wire_bytes": 45235
+   },
+   "to_client": {
+    "messages": 288,
+    "payload_bytes": 1385363,
+    "wire_bytes": 1464293
+   }
+  },
+  "violation": "",
+  "wall": 2.5
+ },
+ {
+  "protocol": "s24",
+  "rtt_ms": 200.0,
+  "variant": "raw",
+  "ok": true,
+  "ops": 68899,
+  "wait": 14.27371122294403,
+  "cpu": 1.1417609999999998,
+  "by_op": {
+   "flush": {
+    "count": 1,
+    "wait": 0.0
+   },
+   "listdir": {
+    "count": 1792,
+    "wait": 0.0
+   },
+   "read": {
+    "count": 286,
+    "wait": 14.03487744840436
+   },
+   "stat": {
+    "count": 66820,
+    "wait": 0.23883377453966997
+   }
+  },
+  "traffic": {
+   "to_server": {
+    "messages": 61,
+    "payload_bytes": 46348,
+    "wire_bytes": 51654
+   },
+   "to_client": {
+    "messages": 61,
+    "payload_bytes": 2550273,
+    "wire_bytes": 2669627
+   }
+  },
+  "violation": "",
+  "wall": 2.9
+ },
+ {
+  "protocol": "baseline",
+  "rtt_ms": 1.0,
+  "variant": "kernel1",
+  "ok": true,
+  "ops": 12483,
+  "wait": 15.669298891714478,
+  "cpu": 0.5319729999999999,
+  "by_op": {
+   "flush": {
+    "count": 1,
+    "wait": 0.001106051454328849
+   },
+   "listdir": {
+    "count": 996,
+    "wait": 1.2109689582169136
+   },
+   "read": {
+    "count": 286,
+    "wait": 1.0849026347557302
+   },
+   "stat": {
+    "count": 11200,
+    "wait": 13.372321247287505
+   }
+  },
+  "traffic": {
+   "to_server": {
+    "messages": 12483,
+    "payload_bytes": 915674,
+    "wire_bytes": 1839416
+   },
+   "to_client": {
+    "messages": 12483,
+    "payload_bytes": 5218690,
+    "wire_bytes": 6338056
+   }
+  },
+  "violation": "",
+  "wall": 1.5
+ },
+ {
+  "protocol": "classic",
+  "rtt_ms": 1.0,
+  "variant": "kernel1",
+  "ok": true,
+  "ops": 12483,
+  "wait": 0.5732145303979491,
+  "cpu": 0.20571199999999998,
+  "by_op": {
+   "flush": {
+    "count": 1,
+    "wait": 0.0011483516047867681
+   },
+   "listdir": {
+    "count": 996,
+    "wait": 0.25610786208908015
+   },
+   "read": {
+    "count": 286,
+    "wait": 0.31017536906365173
+   },
+   "stat": {
+    "count": 11200,
+    "wait": 0.005782947640430497
+   }
+  },
+  "traffic": {
+   "to_server": {
+    "messages": 288,
+    "payload_bytes": 23923,
+    "wire_bytes": 45235
+   },
+   "to_client": {
+    "messages": 288,
+    "payload_bytes": 1385363,
+    "wire_bytes": 1464293
+   }
+  },
+  "violation": "",
+  "wall": 0.9
+ },
+ {
+  "protocol": "s24",
+  "rtt_ms": 1.0,
+  "variant": "kernel1",
+  "ok": true,
+  "ops": 12483,
+  "wait": 0.2747845373864176,
+  "cpu": 0.229359,
+  "by_op": {
+   "flush": {
+    "count": 1,
+    "wait": 0.0
+   },
+   "listdir": {
+    "count": 996,
+    "wait": 0.0
+   },
+   "read": {
+    "count": 286,
+    "wait": 0.2692846601437706
+   },
+   "stat": {
+    "count": 11200,
+    "wait": 0.005499877242646986
+   }
+  },
+  "traffic": {
+   "to_server": {
+    "messages": 75,
+    "payload_bytes": 33678,
+    "wire_bytes": 39624
+   },
+   "to_client": {
+    "messages": 75,
+    "payload_bytes": 1090943,
+    "wire_bytes": 1144409
+   }
+  },
+  "violation": "",
+  "wall": 0.8
+ },
+ {
+  "protocol": "baseline",
+  "rtt_ms": 20.0,
+  "variant": "kernel1",
+  "ok": true,
+  "ops": 12483,
+  "wait": 288.23306007605623,
+  "cpu": 0.5444620000000001,
+  "by_op": {
+   "flush": {
+    "count": 1,
+    "wait": 0.021391533469966362
+   },
+   "listdir": {
+    "count": 996,
+    "wait": 22.97430934149935
+   },
+   "read": {
+    "count": 286,
+    "wait": 7.329478477781208
+   },
+   "stat": {
+    "count": 11200,
+    "wait": 257.90788072330577
+   }
+  },
+  "traffic": {
+   "to_server": {
+    "messages": 12483,
+    "payload_bytes": 915674,
+    "wire_bytes": 1839416
+   },
+   "to_client": {
+    "messages": 12483,
+    "payload_bytes": 5218690,
+    "wire_bytes": 6338056
+   }
+  },
+  "violation": "",
+  "wall": 1.5
+ },
+ {
+  "protocol": "classic",
+  "rtt_ms": 20.0,
+  "variant": "kernel1",
+  "ok": true,
+  "ops": 12483,
+  "wait": 6.86565295293995,
+  "cpu": 0.18781499999999998,
+  "by_op": {
+   "flush": {
+    "count": 1,
+    "wait": 0.02237281173417216
+   },
+   "listdir": {
+    "count": 996,
+    "wait": 4.590037817379881
+   },
+   "read": {
+    "count": 286,
+    "wait": 2.137324407945048
+   },
+   "stat": {
+    "count": 11200,
+    "wait": 0.11591791588084951
+   }
+  },
+  "traffic": {
+   "to_server": {
+    "messages": 288,
+    "payload_bytes": 23923,
+    "wire_bytes": 45235
+   },
+   "to_client": {
+    "messages": 288,
+    "payload_bytes": 1385363,
+    "wire_bytes": 1464293
+   }
+  },
+  "violation": "",
+  "wall": 0.8
+ },
+ {
+  "protocol": "s24",
+  "rtt_ms": 20.0,
+  "variant": "kernel1",
+  "ok": true,
+  "ops": 12483,
+  "wait": 1.8230100335680208,
+  "cpu": 0.44757,
+  "by_op": {
+   "flush": {
+    "count": 1,
+    "wait": 0.0
+   },
+   "listdir": {
+    "count": 996,
+    "wait": 0.0
+   },
+   "read": {
+    "count": 286,
+    "wait": 1.793594729524358
+   },
+   "stat": {
+    "count": 11200,
+    "wait": 0.02941530404366285
+   }
+  },
+  "traffic": {
+   "to_server": {
+    "messages": 61,
+    "payload_bytes": 46465,
+    "wire_bytes": 51771
+   },
+   "to_client": {
+    "messages": 61,
+    "payload_bytes": 2576490,
+    "wire_bytes": 2697032
+   }
+  },
+  "violation": "",
+  "wall": 1.1
+ },
+ {
+  "protocol": "baseline",
+  "rtt_ms": 80.0,
+  "variant": "kernel1",
+  "ok": true,
+  "ops": 12483,
+  "wait": 1150.2569985969387,
+  "cpu": 0.5006539999999999,
+  "by_op": {
+   "flush": {
+    "count": 1,
+    "wait": 0.09572033732956697
+   },
+   "listdir": {
+    "count": 996,
+    "wait": 91.77404222297945
+   },
+   "read": {
+    "count": 286,
+    "wait": 27.245410852698114
+   },
+   "stat": {
+    "count": 11200,
+    "wait": 1031.1418251839316
+   }
+  },
+  "traffic": {
+   "to_server": {
+    "messages": 12483,
+    "payload_bytes": 915674,
+    "wire_bytes": 1839416
+   },
+   "to_client": {
+    "messages": 12483,
+    "payload_bytes": 5218690,
+    "wire_bytes": 6338056
+   }
+  },
+  "violation": "",
+  "wall": 1.4
+ },
+ {
+  "protocol": "classic",
+  "rtt_ms": 80.0,
+  "variant": "kernel1",
+  "ok": true,
+  "ops": 12483,
+  "wait": 26.62763669779543,
+  "cpu": 0.17024899999999998,
+  "by_op": {
+   "flush": {
+    "count": 1,
+    "wait": 0.09226768173463284
+   },
+   "listdir": {
+    "count": 996,
+    "wait": 18.3051203415664
+   },
+   "read": {
+    "count": 286,
+    "wait": 7.7875513594281145
+   },
+   "stat": {
+    "count": 11200,
+    "wait": 0.4426973150662856
+   }
+  },
+  "traffic": {
+   "to_server": {
+    "messages": 288,
+    "payload_bytes": 23923,
+    "wire_bytes": 45235
+   },
+   "to_client": {
+    "messages": 288,
+    "payload_bytes": 1385363,
+    "wire_bytes": 1464293
+   }
+  },
+  "violation": "",
+  "wall": 0.8
+ },
+ {
+  "protocol": "s24",
+  "rtt_ms": 80.0,
+  "variant": "kernel1",
+  "ok": true,
+  "ops": 12483,
+  "wait": 6.08997361413718,
+  "cpu": 0.42066999999999993,
+  "by_op": {
+   "flush": {
+    "count": 1,
+    "wait": 0.0
+   },
+   "listdir": {
+    "count": 996,
+    "wait": 0.0
+   },
+   "read": {
+    "count": 286,
+    "wait": 5.9980672328045515
+   },
+   "stat": {
+    "count": 11200,
+    "wait": 0.09190638133262817
+   }
+  },
+  "traffic": {
+   "to_server": {
+    "messages": 63,
+    "payload_bytes": 45893,
+    "wire_bytes": 51347
+   },
+   "to_client": {
+    "messages": 63,
+    "payload_bytes": 2521182,
+    "wire_bytes": 2639298
+   }
+  },
+  "violation": "",
+  "wall": 1.1
+ },
+ {
+  "protocol": "baseline",
+  "rtt_ms": 200.0,
+  "variant": "kernel1",
+  "ok": true,
+  "ops": 12483,
+  "wait": 2871.6200860434847,
+  "cpu": 0.5162610000000001,
+  "by_op": {
+   "flush": {
+    "count": 1,
+    "wait": 0.23345884655554983
+   },
+   "listdir": {
+    "count": 996,
+    "wait": 229.04311862623467
+   },
+   "read": {
+    "count": 286,
+    "wait": 66.3234356757182
+   },
+   "stat": {
+    "count": 11200,
+    "wait": 2576.0200728949762
+   }
+  },
+  "traffic": {
+   "to_server": {
+    "messages": 12483,
+    "payload_bytes": 915674,
+    "wire_bytes": 1839416
+   },
+   "to_client": {
+    "messages": 12483,
+    "payload_bytes": 5218690,
+    "wire_bytes": 6338056
+   }
+  },
+  "violation": "",
+  "wall": 1.5
+ },
+ {
+  "protocol": "classic",
+  "rtt_ms": 200.0,
+  "variant": "kernel1",
+  "ok": true,
+  "ops": 12483,
+  "wait": 66.55989375019051,
+  "cpu": 0.174789,
+  "by_op": {
+   "flush": {
+    "count": 1,
+    "wait": 0.2426322488143029
+   },
+   "listdir": {
+    "count": 996,
+    "wait": 45.68914628389093
+   },
+   "read": {
+    "count": 286,
+    "wait": 19.437439324935887
+   },
+   "stat": {
+    "count": 11200,
+    "wait": 1.1906758925494012
+   }
+  },
+  "traffic": {
+   "to_server": {
+    "messages": 288,
+    "payload_bytes": 23923,
+    "wire_bytes": 45235
+   },
+   "to_client": {
+    "messages": 288,
+    "payload_bytes": 1385363,
+    "wire_bytes": 1464293
+   }
+  },
+  "violation": "",
+  "wall": 0.8
+ },
+ {
+  "protocol": "s24",
+  "rtt_ms": 200.0,
+  "variant": "kernel1",
+  "ok": true,
+  "ops": 12483,
+  "wait": 14.273711222944035,
+  "cpu": 0.3902970000000001,
+  "by_op": {
+   "flush": {
+    "count": 1,
+    "wait": 0.0
+   },
+   "listdir": {
+    "count": 996,
+    "wait": 0.0
+   },
+   "read": {
+    "count": 286,
+    "wait": 14.034877448404366
+   },
+   "stat": {
+    "count": 11200,
+    "wait": 0.23883377453966997
+   }
+  },
+  "traffic": {
+   "to_server": {
+    "messages": 61,
+    "payload_bytes": 46348,
+    "wire_bytes": 51654
+   },
+   "to_client": {
+    "messages": 61,
+    "payload_bytes": 2550273,
+    "wire_bytes": 2669627
+   }
+  },
+  "violation": "",
+  "wall": 1.0
+ }
+]

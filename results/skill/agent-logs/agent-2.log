@@ -1,0 +1,9 @@
+Готово. Прогнал `bench --scenario session --rtt 80 --protocols baseline,s24`, результат сохранён в `/tmp/bench.json`:
+
+- scenario: session
+- rtt_ms: 80
+- S24 vs baseline: ускорение 6.712×
+- invalid: 0 (нарушений гейтов нет)
+- examples: 1
+
+Файл — валидный JSON, проверен повторным чтением.

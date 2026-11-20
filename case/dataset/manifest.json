@@ -40,7 +40,8 @@
       "examples": 384,
       "seed": 1,
       "file": "train.jsonl",
-      "sha256": "d6bbe0398eaea9034cfe77dffbe7ec41671413d8b3a006406b05435f825bcfd5"
+      "sha256": "7ec784dc8cb1d87a51edbd6894949899fd4fd49702fbede6fd6d379f46be3156",
+      "previous_sha256": "d6bbe0398eaea9034cfe77dffbe7ec41671413d8b3a006406b05435f825bcfd5"
     },
     "public": {
       "trees": 4,
@@ -48,7 +49,8 @@
       "seed": "у оператора, вне репозитория",
       "file": "у оператора, вне репозитория",
       "generated": "2026-11-06",
-      "sha256": "8cfd98f26d68f3110a832fd80f2d997e3ab898276bfffb49de611d5feb46dd63"
+      "sha256": "b060c50ad8a9e2a72f0ea7c53004c5d5ff562375428889599783817f66994312",
+      "previous_sha256": "8cfd98f26d68f3110a832fd80f2d997e3ab898276bfffb49de611d5feb46dd63"
     },
     "private": {
       "trees": 6,
@@ -56,10 +58,13 @@
       "seed": "у оператора, вне репозитория",
       "file": "у оператора, вне репозитория",
       "generated": "2026-11-06",
-      "sha256": "cfabc259ad06ece499dd9b8fdc31acbd22ecdb1cf89668418152f3a6c97246d4",
-      "evaluated": false
+      "sha256": "40f3b9239692b16dcd227be074cd0769e68c176a95bf7a340e11d79066db1d50",
+      "evaluated": false,
+      "previous_sha256": "cfabc259ad06ece499dd9b8fdc31acbd22ecdb1cf89668418152f3a6c97246d4"
     }
   },
-  "reference": "baseline_total, ops и final_digest от прогона case/ways/baseline на той же машине, где идет оценка. baseline_total включает процессорное время, поэтому при переносе на другую машину или при смене метрики эталоны всех split пересчитываются, а хеши здесь обновляются",
-  "hash_note": "хеш файла, а не сида. Короткий сид перебирается по своему хешу, а файл с шумными эталонами по хешу не восстановить"
+  "reference": "baseline_total, ops и final_digest от прогона case/ways/baseline. С 12.11.2026 baseline_total равно среднему геометрическому двух прогонов baseline через оценщик арены в условиях основной кампании, ключ ar02-v2-arena-runner-9slots (контейнер runner на пример, общий пул 9 слотов, Docker Desktop на Apple M4). Пересчет делает scripts/recompute_references.py, ops и final_digest при этом не меняются. При переносе на другую машину или другие условия эталоны всех split пересчитываются, а хеши здесь обновляются",
+  "hash_note": "хеш файла, а не сида. Короткий сид перебирается по своему хешу, а файл с шумными эталонами по хешу не восстановить",
+  "reference_conditions": "ar02-v2-arena-runner-9slots",
+  "reference_recomputed": "2026-11-12"
 }

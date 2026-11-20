@@ -16,7 +16,7 @@
 | Оператор и ревьюер | отдельные роли | я сам |
 | Журнал | SQLite `evaluator.search` | [journal.jsonl](../../results/validation-opus/journal.jsonl), одна запись на решение |
 | Public | сервис оценщика, исследователь видит только балл | я считал `scripts/evaluate.py --quiet` и передавал исследователю только балл |
-| Private | финализация K в N | не трогали |
+| Private | K финалистов, из них оценщик выбирает N лучших | не трогали |
 | Кривая и AUC | `evaluator.search curve` | `scripts/curve.py` по тем же правилам, точка по числу предложений к концу проверки |
 | Снимки кандидатов | `propose` с digest | каталоги в [candidates/](../../results/validation-opus/candidates), digest в `results/v2/<id>/train.summary.json` |
 

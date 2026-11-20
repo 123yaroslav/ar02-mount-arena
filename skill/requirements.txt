@@ -1,0 +1,5 @@
+# serve: слежение за папкой через inotify, FSEvents или ReadDirectoryChangesW.
+# Без него serve следит опросом раз в 0.2 с.
+watchdog==6.0.0
+# mount: FUSE через libfuse2 (Linux, пакеты fuse и libfuse2). bench и serve без него работают.
+fusepy==3.0.1

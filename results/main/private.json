@@ -1,0 +1,97 @@
+{
+  "release_id": "ar02-main-20261112",
+  "batch_digest": "c2029e19110f16eb25269f258634dd233ca1a5b9f116f3d1aed69da996fe752e",
+  "status": "complete",
+  "ranking_policy": "score-direction-known-tokens-asc-seconds-asc-id-asc-v2",
+  "dataset_digest": "9391154c663297d53ab6a7d3e902c18e9e21efe7fe5b90708f0bd3c70b827c40",
+  "winners": [
+    "S24",
+    "S26"
+  ],
+  "scores": [
+    {
+      "candidate_id": "S26",
+      "digest": "cb1f50b015b7d549adf1e26524e4a90940e2ef896b5f170223f85e582cc638bd",
+      "score": 9.337473225791545,
+      "by_scenario_and_rtt": {
+        "big_file": 2.928,
+        "grep": 17.523,
+        "rtt1": 4.038,
+        "rtt20": 9.0,
+        "rtt200": 16.108,
+        "rtt80": 12.985,
+        "session": 6.885,
+        "small_reads": 3.157,
+        "walk": 451.455,
+        "writes": 1.316
+      }
+    },
+    {
+      "candidate_id": "S24",
+      "digest": "98b8f95036593b303624ed872d1efa502f65855aaef97422b1abd7d77035319f",
+      "score": 9.865120328077955,
+      "by_scenario_and_rtt": {
+        "big_file": 2.925,
+        "grep": 17.718,
+        "rtt1": 4.246,
+        "rtt20": 9.514,
+        "rtt200": 16.813,
+        "rtt80": 13.944,
+        "session": 6.993,
+        "small_reads": 3.244,
+        "walk": 573.943,
+        "writes": 1.366
+      }
+    },
+    {
+      "candidate_id": "S23",
+      "digest": "759464d2c0b717419c29c49c70ff2dfbac682938cf76a8471a775e9a0a90988c",
+      "score": 9.29524471755763,
+      "by_scenario_and_rtt": {
+        "big_file": 2.717,
+        "grep": 16.984,
+        "rtt1": 3.831,
+        "rtt20": 8.985,
+        "rtt200": 16.229,
+        "rtt80": 13.362,
+        "session": 6.751,
+        "small_reads": 3.123,
+        "walk": 500.958,
+        "writes": 1.323
+      }
+    },
+    {
+      "candidate_id": "S16",
+      "digest": "fcb6ca12cef021e242e6283975f4e511d9560b7cecdc2ef4564d1846f1bfcb03",
+      "score": 8.672653440531993,
+      "by_scenario_and_rtt": {
+        "big_file": 2.705,
+        "grep": 14.468,
+        "rtt1": 3.532,
+        "rtt20": 8.381,
+        "rtt200": 15.428,
+        "rtt80": 12.39,
+        "session": 6.16,
+        "small_reads": 2.964,
+        "walk": 484.311,
+        "writes": 1.229
+      }
+    }
+  ],
+  "classic_reference": {
+    "score": 1.856103618662645,
+    "by_scenario_and_rtt": {
+      "big_file": 1.035,
+      "grep": 1.686,
+      "rtt1": 1.839,
+      "rtt20": 1.866,
+      "rtt200": 1.859,
+      "rtt80": 1.861,
+      "session": 2.006,
+      "small_reads": 1.078,
+      "walk": 10.089,
+      "writes": 1.075
+    },
+    "note": "операторский замер вне поиска, deploy/reference_protocol.sh private"
+  }
+}

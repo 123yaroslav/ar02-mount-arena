@@ -1,0 +1,2548 @@
+{
+  "schema_version": 2,
+  "campaign": {
+    "max_solutions": 30,
+    "stopped_at": null,
+    "stop_reason": null,
+    "finalization": null,
+    "stopped": false,
+    "proposed": 30,
+    "remaining_proposals": 0,
+    "running": [],
+    "completed_measurements": 62
+  },
+  "candidates": [
+    {
+      "bundle_error": null,
+      "candidate_id": "S01",
+      "change": "baseline скопирован без изменений",
+      "created_at": "2026-11-12T18:36:57.713291+00:00",
+      "digest": "c8520b087127d9d39164d5ef1253c9056511789ef463bcc3a0b79e5be25822ed",
+      "digest_version": 2,
+      "hypothesis": "Опорный протокол без оптимизаций: один запрос на операцию, без кэша, предвыборки и записи вперёд. Даёт известную точку отсчёта и распределение времени по операциям.",
+      "parents": [],
+      "proposal": 1,
+      "research_resources": {
+        "attribution": "unknown",
+        "total_tokens": null,
+        "model_seconds": null
+      },
+      "resources": {
+        "seconds": 0,
+        "tokens_complete": false,
+        "total_tokens": 0
+      },
+      "resources_source": "unknown",
+      "snapshot_error": null,
+      "solution_id": "S01"
+    },
+    {
+      "bundle_error": null,
+      "candidate_id": "S02",
+      "change": "protocol/client.py и protocol/server.py: снимок метаданных при старте, локальные stat/listdir/ENOENT, инвалидация пути и списка родителя, локальные EROFS/EACCES",
+      "created_at": "2026-11-12T19:34:22.225713+00:00",
+      "digest": "84ddd1db026d8c47be9bacd438c1dfbcbcf3554f4998ae512a448b021c8feaa2",
+      "digest_version": 2,
+      "hypothesis": "Кэш метаданных всего дерева снимает по одному RTT с каждого stat и listdir. В walk и grep это 2402 и 3712 операций из 3712, поэтому время падает до процессорного плюс стоимость снимка. Инвалидация по уведомлению сервера укладывается в T=1 с.",
+      "parents": [
+        "S01"
+      ],
+      "proposal": 2,
+      "research_resources": {
+        "attribution": "unknown",
+        "total_tokens": null,
+        "model_seconds": null
+      },
+      "resources": {
+        "seconds": 0,
+        "tokens_complete": false,
+        "total_tokens": 0
+      },
+      "resources_source": "unknown",
+      "snapshot_error": null,
+      "solution_id": "S02"
+    },
+    {
+      "bundle_error": null,
+      "candidate_id": "S03",
+      "change": "protocol/client.py: класс Body с непрерывным префиксом, окно до 8 чанков в полете с адаптивным ростом, ответ по попаданию в префикс, сброс на инвалидации, прямой запрос при чтении далеко за префиксом",
+      "created_at": "2026-11-12T20:31:05.739401+00:00",
+      "digest": "4efb263bb3d39b7fbce7fa59ceff9951a434190a0195cf0a0fd8a60ae13f71d5",
+      "digest_version": 2,
+      "hypothesis": "Конвейер из нескольких read по 128 КБ на файл с непрерывным префиксом снимает ожидание n*RTT с последовательного чтения: grep и big_file читают 19.6 и 4.2 МБ кусками, и каждый кусок сейчас платит полный round-trip. Ожидаемый эффект сильнее всего при высоком RTT, где tx мал по сравнению с RTT.",
+      "parents": [
+        "S02"
+      ],
+      "proposal": 3,
+      "research_resources": {
+        "attribution": "unknown",
+        "total_tokens": null,
+        "model_seconds": null
+      },
+      "resources": {
+        "seconds": 0,
+        "tokens_complete": false,
+        "total_tokens": 0
+      },
+      "resources_source": "unknown",
+      "snapshot_error": null,
+      "solution_id": "S03"
+    },
+    {
+      "bundle_error": null,
+      "candidate_id": "S04",
+      "change": "protocol/server.py: операция bundle отдает содержимое мелких файлов каталога (до 256 КБ на файл, до 2 МБ на пакет). protocol/client.py: предвыборка каталога после второго чтения, готовые Body с меткой свежести, dirty-флаги при инвалидации",
+      "created_at": "2026-11-12T20:49:08.838143+00:00",
+      "digest": "8f937d77703f0f16ce7cf8472a4de19b5dc17ac253ed6588e5148b5941d2d186",
+      "digest_version": 2,
+      "hypothesis": "grep читает 10672 мелких файла, и каждый платит полный round-trip, поэтому опережение внутри файла там почти не помогло. Пакет содержимого каталога одним сообщением заменяет десяток round-trip на файл одним на каталог: медиана 4 файла на каталог, до 104. Свежесть пакета проверяется по возрасту в часах клиента, что консервативнее гейта T.",
+      "parents": [
+        "S03"
+      ],
+      "proposal": 4,
+      "research_resources": {
+        "attribution": "unknown",
+        "total_tokens": null,
+        "model_seconds": null
+      },
+      "resources": {
+        "seconds": 0,
+        "tokens_complete": false,
+        "total_tokens": 0
+      },
+      "resources_source": "unknown",
+      "snapshot_error": null,
+      "solution_id": "S04"
+    },
+    {
+      "bundle_error": null,
+      "candidate_id": "S05",
+      "change": "protocol/client.py: локальные EACCES/EISDIR для read через общий путь READS, счетчик чтений только в _read. protocol/server.py: MAX_BUNDLE_BYTES 2 МБ -> 256 КБ",
+      "created_at": "2026-11-12T20:55:59.127778+00:00",
+      "digest": "1762e18491185677b4a3460c15c87f22552dc5d1744dc6f91fb8f748376de169",
+      "digest_version": 2,
+      "hypothesis": "Пакет каталога помог grep, но потерял на walk и на потере 1%: пробы выхода за корень в ro считались чтениями и включали предвыборку в walk, а пакет 2 МБ платит штраф за потери на 1385 пакетах. Локальные отрицательные ответы на read и предел пакета 256 КБ возвращают walk и сохраняют выигрыш grep.",
+      "parents": [
+        "S04"
+      ],
+      "proposal": 5,
+      "research_resources": {
+        "attribution": "unknown",
+        "total_tokens": null,
+        "model_seconds": null
+      },
+      "resources": {
+        "seconds": 0,
+        "tokens_complete": false,
+        "total_tokens": 0
+      },
+      "resources_source": "unknown",
+      "snapshot_error": null,
+      "solution_id": "S05"
+    },
+    {
+      "bundle_error": null,
+      "candidate_id": "S06",
+      "change": "protocol/client.py и protocol/server.py: признак сжатия в старшем бите длины рамки, zlib level 6 для read и write с пробой сжимаемости по первым 2 КБ и порогом экономии 12%, zlib level 1 для снимка метаданных, порог 512 байт; кэш метаданных и локальные ответы как в S02",
+      "created_at": "2026-11-12T21:12:47.702033+00:00",
+      "digest": "409fd272103cd7a092f227e0af2595efb89d94ce2c71c8c261a0b0330d43e6f7",
+      "digest_version": 2,
+      "hypothesis": "Сжатие содержимого на проводе поверх кэша метаданных S02: текст в этих деревьях сжимается zlib level 6 в 4.8-5.2 раза, большой лог в 2.8-3.2, бинарники почти нет. В netmodel время передачи и штраф за потери растут с числом пакетов, а при RTT 200 с потерей 1% эффективная полоса падает до 88 КБ/с, поэтому 3-5-кратное сокращение байт сокращает и ожидание, и число пакетов. Снимок метаданных сжимается в 4.4 раза, payload write тоже сжимается.",
+      "parents": [
+        "S02"
+      ],
+      "proposal": 6,
+      "research_resources": {
+        "attribution": "unknown",
+        "total_tokens": null,
+        "model_seconds": null
+      },
+      "resources": {
+        "seconds": 0,
+        "tokens_complete": false,
+        "total_tokens": 0
+      },
+      "resources_source": "unknown",
+      "snapshot_error": null,
+      "solution_id": "S06"
+    },
+    {
+      "bundle_error": null,
+      "candidate_id": "S07",
+      "change": "protocol/client.py: в _load_snapshot meta инициализируется как {\"\": (\"d\",)} вместо {}. Корень не может быть удален, переименован или заменен файлом, поэтому запись не устаревает; kids[\"\"] по-прежнему инвалидируется через _invalidate при записях в верхнем уровне. Плюс сжатие передачи S06 без изменений.",
+      "created_at": "2026-11-12T21:44:35.504803+00:00",
+      "digest": "f52145631a6b87a4aa37e3b33166d1770466e1bda51e7c87f0cb70f73315904b",
+      "digest_version": 2,
+      "hypothesis": "У S02 и S06 в кэше метаданных нет записи для корня \"\", поэтому listdir(\"\") и stat(\"\") всегда идут на сервер, хотя список корня уже есть в снимке. В walk это единственный оставшийся сетевой запрос: 2402 операции ждут один listdir(\"\"), то есть RTT + RTT/2. Запись корня как каталога убирает этот запрос и снижает walk при RTT 200 с 0.29 с до 0.03 с.",
+      "parents": [
+        "S06"
+      ],
+      "proposal": 7,
+      "research_resources": {
+        "attribution": "unknown",
+        "total_tokens": null,
+        "model_seconds": null
+      },
+      "resources": {
+        "seconds": 0,
+        "tokens_complete": false,
+        "total_tokens": 0
+      },
+      "resources_source": "unknown",
+      "snapshot_error": null,
+      "solution_id": "S07"
+    },
+    {
+      "bundle_error": null,
+      "candidate_id": "S08",
+      "change": "Добавлен op batch (список чтений одним сообщением, элемент ответа несет длину, код ошибки и размер файла). Предвыборка первых блоков текстовых файлов каталога после второго малого чтения, отдельным сообщением. Дочитывание файла вперед после второго чтения встык. Локальные stat и listdir корня. Буфер префиксов с поколениями путей и сверкой размера из ответа сервера.",
+      "created_at": "2026-11-12T22:22:52.915902+00:00",
+      "digest": "dbd157ceaef151a8556f024a806703af4bb43c06346251248f1d57ba78c2a224",
+      "digest_version": 2,
+      "hypothesis": "Пакетные чтения и предвыборка каталога: клиент держит префиксы файлов и отвечает на read из буфера, а запросы отправляет пачками. Пакет из k чтений экономит (k-1) фиксированных плат за сообщение (rtt/2 + jitter + штраф за потери), цена это байты, которые агент не прочитает. Клиент измеряет f и цену байта сам по нижней огибающей своих ответов и собирает пакет только если p*f > SAFETY*(1-p)*n/B, поэтому режим подстраивается под профиль сети без знания профиля. Корень монтирования отвечается локально.",
+      "parents": [
+        "S02"
+      ],
+      "proposal": 8,
+      "research_resources": {
+        "attribution": "unknown",
+        "total_tokens": null,
+        "model_seconds": null
+      },
+      "resources": {
+        "seconds": 0,
+        "tokens_complete": false,
+        "total_tokens": 0
+      },
+      "resources_source": "unknown",
+      "snapshot_error": null,
+      "solution_id": "S08"
+    },
+    {
+      "bundle_error": null,
+      "candidate_id": "S09",
+      "change": "FIRST_READ_PREFETCH 2 -> 1: _dir_batch вызывается уже на первом малом чтении каталога. Остальное совпадает с S08.",
+      "created_at": "2026-11-12T22:37:04.956149+00:00",
+      "digest": "8bcab5069d0b636fdb2d3cfc7d528d63c5b3361d4ddfefb948979a49ec287fb3",
+      "digest_version": 2,
+      "hypothesis": "Предвыборка каталога с первого чтения, а не со второго. Обход каталога (grep, find, run_tests) читает все его файлы подряд, поэтому второе чтение это уже лишний round-trip: если предвыбрать остаток каталога сразу после первого чтения, каталог стоит одно сообщение вместо двух и более. Цена ошибки ограничена правилом доходности p*f > SAFETY*(1-p)*n/B, которое клиент считает по измеренной доле попаданий, поэтому на точечном чтении предвыборка просто не собирается.",
+      "parents": [
+        "S08"
+      ],
+      "proposal": 9,
+      "research_resources": {
+        "attribution": "unknown",
+        "total_tokens": null,
+        "model_seconds": null
+      },
+      "resources": {
+        "seconds": 0,
+        "tokens_complete": false,
+        "total_tokens": 0
+      },
+      "resources_source": "unknown",
+      "snapshot_error": null,
+      "solution_id": "S09"
+    },
+    {
+      "bundle_error": null,
+      "candidate_id": "S10",
+      "change": "SAFETY 1.5 -> 0.25, MAX_WAIT 30 -> 60. Остальное совпадает с S09.",
+      "created_at": "2026-11-12T22:48:58.512240+00:00",
+      "digest": "3b0e0cc5c188727d14310e4565097e6ebd057bad7ee290714d738beb2af6872d",
+      "digest_version": 2,
+      "hypothesis": "Порог доходности предвыборки откалиброван под реальную цену ошибки. В S08-S09 запас SAFETY=1.5 требовал, чтобы ожидаемый выигрыш превышал цену в полтора раза, поэтому при потере 1% (цена байта в 30-70 раз выше, чем без потерь) предвыборка почти всегда отклонялась и профили loss=1% оставались на уровне S02. Замеры на своих сидах показывают, что оптимум это SAFETY около 0.25 и MAX_WAIT 60 с: правило p*f > SAFETY*(1-p)*n/B остается правилом безубыточности с запасом, но перестает быть слишком осторожным, и лишние байты в пакете окупаются.",
+      "parents": [
+        "S09"
+      ],
+      "proposal": 10,
+      "research_resources": {
+        "attribution": "unknown",
+        "total_tokens": null,
+        "model_seconds": null
+      },
+      "resources": {
+        "seconds": 0,
+        "tokens_complete": false,
+        "total_tokens": 0
+      },
+      "resources_source": "unknown",
+      "snapshot_error": null,
+      "solution_id": "S10"
+    },
+    {
+      "bundle_error": null,
+      "candidate_id": "S11",
+      "change": "protocol/client.py: кэш содержимого, слияние предвыборки с запросом read, эпохи для защиты от гонки с инвалидацией, признак обхода каталога по серии чтений с начала. protocol/server.py: чтение диапазонов pf и слитый ответ блоками",
+      "created_at": "2026-11-12T22:58:51.247327+00:00",
+      "digest": "0a6a786b56597203335d3b4a998ea74ff797142b9e774a78d36696332641927f",
+      "digest_version": 2,
+      "hypothesis": "Предвыборка содержимого в паузах агента: клиент прикладывает к запросу read список дополнительных диапазонов, сервер отдает их тем же ответом. Это снимает второй RTT на каждый кусок при последовательном чтении и заполняет простой канала между кусками. По оффлайн-модели сети ожидание падает в 1.7-2.3 раза на grep, session и big_file.",
+      "parents": [
+        "S02"
+      ],
+      "proposal": 11,
+      "research_resources": {
+        "attribution": "unknown",
+        "total_tokens": null,
+        "model_seconds": null
+      },
+      "resources": {
+        "seconds": 0,
+        "tokens_complete": false,
+        "total_tokens": 0
+      },
+      "resources_source": "unknown",
+      "snapshot_error": null,
+      "solution_id": "S11"
+    },
+    {
+      "bundle_error": null,
+      "candidate_id": "S12",
+      "change": "protocol/client.py: prev вместо счетчика серии, _in_order по следующему читаемому файлу DFS, _walk_after для окна через границу каталога, окно 256 КБ, MAX_ITEMS=16, prev обновляется и на локальном ответе. protocol/server.py: снят срез списка диапазонов, число блоков всегда равно n",
+      "created_at": "2026-11-12T23:30:02.686691+00:00",
+      "digest": "984a540ec771993ae4940c412846dd455fa036d9a6d4e4768fdf05bca943e8e5",
+      "digest_version": 2,
+      "hypothesis": "Строгий признак обхода дерева: предвыборка содержимого включается, только когда текущий файл оказался ровно следующим читаемым файлом за предыдущим прочитанным в порядке сортированного DFS. Это точный признак find/rg, случайных срабатываний почти нет, поэтому предвыборка не вредит small_reads. Окно 256 КБ в DFS-порядке продолжается через границу каталога.",
+      "parents": [
+        "S02"
+      ],
+      "proposal": 12,
+      "research_resources": {
+        "attribution": "unknown",
+        "total_tokens": null,
+        "model_seconds": null
+      },
+      "resources": {
+        "seconds": 0,
+        "tokens_complete": false,
+        "total_tokens": 0
+      },
+      "resources_source": "unknown",
+      "snapshot_error": null,
+      "solution_id": "S12"
+    },
+    {
+      "bundle_error": null,
+      "candidate_id": "S13",
+      "change": "protocol/client.py: счетчик серии run с порогом CONFIRM=2, окно 2 МБ, потолок 128 диапазонов, _note_read на сетевом и локальном ответе, сброс серии в _invalidate. protocol/server.py: потолок байт предвыборки 16 МБ",
+      "created_at": "2026-11-12T23:47:48.524334+00:00",
+      "digest": "9edb87a827cea112b1c4a71cd84a1569f6890c31ccd45131044041880d1f3f3b",
+      "digest_version": 2,
+      "hypothesis": "Подтверждение обхода двумя переходами подряд снимает ложные срабатывания предвыборки в small_reads, поэтому порцию можно поднять до 128 диапазонов и 2 МБ. Число сообщений в grep падает вчетверо, а на каждый батч платится один RTT вместо четырех. Ожидание в grep при RTT 200 сокращается примерно втрое.",
+      "parents": [
+        "S02"
+      ],
+      "proposal": 13,
+      "research_resources": {
+        "attribution": "unknown",
+        "total_tokens": null,
+        "model_seconds": null
+      },
+      "resources": {
+        "seconds": 0,
+        "tokens_complete": false,
+        "total_tokens": 0
+      },
+      "resources_source": "unknown",
+      "snapshot_error": null,
+      "solution_id": "S13"
+    },
+    {
+      "bundle_error": null,
+      "candidate_id": "S14",
+      "change": "protocol/client.py: план предвыборки считается до отправки и складывается в тот же batch; MAX_BATCH_ITEMS 64->128; убран MIN_F; удалены _readahead и _bounded, _after_read только обновляет серию",
+      "created_at": "2026-11-13T01:04:10.819035+00:00",
+      "digest": "d66c2fe6513a9fcfcc48163a35b5b560732292c4c1d3c831b15cb5b2783a341d",
+      "digest_version": 2,
+      "hypothesis": "Слияние S10 и S13: слитая предвыборка в том же сообщении, что и основное чтение (снимает 300+ сообщений на grep), потолок 128 диапазонов вместо 64, снятый порог MIN_F (пакетирование при RTT 1 мс). База S10 дает измеряемую цену байта, _retry() и локальный корень, за счет которых S10 лучше на small_reads и walk.",
+      "parents": [
+        "S10",
+        "S13"
+      ],
+      "proposal": 14,
+      "research_resources": {
+        "attribution": "unknown",
+        "total_tokens": null,
+        "model_seconds": null
+      },
+      "resources": {
+        "seconds": 0,
+        "tokens_complete": false,
+        "total_tokens": 0
+      },
+      "resources_source": "unknown",
+      "snapshot_error": null,
+      "solution_id": "S14"
+    },
+    {
+      "bundle_error": null,
+      "candidate_id": "S15",
+      "change": "protocol/client.py: _walk_after, _readable, _in_order, _note_read; шаг 2 в _plan при run >= 2 предвыбирает следующие файлы обхода с p=0.97; сброс серии в _invalidate; _note_read при отправке до расчета плана",
+      "created_at": "2026-11-13T01:11:43.376569+00:00",
+      "digest": "d243ae180798016c933185653a4ed8adf03f449d6996e86e621d1121f3a178c7",
+      "digest_version": 2,
+      "hypothesis": "S14 обогнал родителей в целом (6.3635), но grep в нем хуже S13 (2.251 против 2.942) из-за предвыборки только внутри каталога: 213 сообщений против 101. Перенос признака обхода DFS из S13 (следующий читаемый файл в сортированном обходе, подтверждение двумя переходами) в план S14 должен закрыть этот разрыв, сохранив сильные стороны S10 на small_reads и walk.",
+      "parents": [
+        "S10",
+        "S13"
+      ],
+      "proposal": 15,
+      "research_resources": {
+        "attribution": "unknown",
+        "total_tokens": null,
+        "model_seconds": null
+      },
+      "resources": {
+        "seconds": 0,
+        "tokens_complete": false,
+        "total_tokens": 0
+      },
+      "resources_source": "unknown",
+      "snapshot_error": null,
+      "solution_id": "S15"
+    },
+    {
+      "bundle_error": null,
+      "candidate_id": "S16",
+      "change": "protocol/client.py и server.py: zlib level 6 на тело пакетного ответа и снимок (level 1), признак сжатия в старшем бите длины рамки, проба сжимаемости 2 КБ с кэшем вердикта, MIN_SAVE 12 процентов",
+      "created_at": "2026-11-13T01:21:39.067232+00:00",
+      "digest": "fcb6ca12cef021e242e6283975f4e511d9560b7cecdc2ef4564d1846f1bfcb03",
+      "digest_version": 2,
+      "hypothesis": "Слияние закрыло транспорт (сообщения и RTT), но байты остались сырыми. Ветка B показала аддитивность сжатия (+0.49 на S02). У S14/S15 пакет это 8 МБ текста в одном сообщении, поэтому сжатие бьет и по байтам, и по штрафу за потери, который пропорционален числу пакетов: на grep RTT 200 loss1% замер дал 42.35 -> 12.67 с.",
+      "parents": [
+        "S10",
+        "S13"
+      ],
+      "proposal": 16,
+      "research_resources": {
+        "attribution": "unknown",
+        "total_tokens": null,
+        "model_seconds": null
+      },
+      "resources": {
+        "seconds": 0,
+        "tokens_complete": false,
+        "total_tokens": 0
+      },
+      "resources_source": "unknown",
+      "snapshot_error": null,
+      "solution_id": "S16"
+    },
+    {
+      "bundle_error": null,
+      "candidate_id": "S17",
+      "change": "protocol/client.py: MAX_BATCH_ITEMS 128 -> 256, MAX_BATCH_BYTES 8 -> 24 МБ; проверка доходности _add_ok и страховка MAX_WAIT не менялись",
+      "created_at": "2026-11-13T01:29:47.370124+00:00",
+      "digest": "70eaa9bc0f3a69638a3ca35d1d3dff2a0a6671058e772179298c69c4ef257cda",
+      "digest_version": 2,
+      "hypothesis": "Сжатие S16 сняло байтовую часть (2.76 МБ уходят как 0.51), значит плата за сообщение и штраф за потери на пакет упали, и прежние потолки пакета стали связывать раньше, чем оправдано ценой. Замер: grep RTT 200 loss0 26 -> 21 сообщение, total 5.75 -> 4.59.",
+      "parents": [
+        "S10",
+        "S13"
+      ],
+      "proposal": 17,
+      "research_resources": {
+        "attribution": "unknown",
+        "total_tokens": null,
+        "model_seconds": null
+      },
+      "resources": {
+        "seconds": 0,
+        "tokens_complete": false,
+        "total_tokens": 0
+      },
+      "resources_source": "unknown",
+      "snapshot_error": null,
+      "solution_id": "S17"
+    },
+    {
+      "bundle_error": null,
+      "candidate_id": "S18",
+      "change": "protocol/client.py: шаг 3 плана перебирает окрестность (текущий и родительский каталог); флаг dfs_active поднимается при run >= CONFIRM и сужает окрестность до текущего каталога",
+      "created_at": "2026-11-13T02:01:00.191252+00:00",
+      "digest": "7db574116ffb1be8c57b8a1dd57d171656d85c61336bd6080698a01f79a238dd",
+      "digest_version": 2,
+      "hypothesis": "S16=8.5748, худший по абсолютному баллу это small_reads (1.593). scenario.py: small_reads берет файлы из окрестности (свой каталог, файлы родителя, подкаталоги), а S16 предвыбирает только текущий каталог. Добавление родительского каталога в план, но только при неподтвержденном обходе, должно поднять small_reads, не тронув grep. Замер: 7.06 -> 6.12 с.",
+      "parents": [
+        "S10",
+        "S13"
+      ],
+      "proposal": 18,
+      "research_resources": {
+        "attribution": "unknown",
+        "total_tokens": null,
+        "model_seconds": null
+      },
+      "resources": {
+        "seconds": 0,
+        "tokens_complete": false,
+        "total_tokens": 0
+      },
+      "resources_source": "unknown",
+      "snapshot_error": null,
+      "solution_id": "S18"
+    },
+    {
+      "bundle_error": null,
+      "candidate_id": "S19",
+      "change": "protocol/client.py: порядок DFS считается один раз и сбрасывается с метаданными, префикс на bytearray, выбор сжимать ли пакет по измеренной цене байта с запасом MARGIN и полом FLOOR_SLOPE; protocol/server.py: уровень сжатия из заголовка, ключ кэша сжимаемости по req",
+      "created_at": "2026-11-13T02:53:47.909522+00:00",
+      "digest": "67d9d9f730aa29483228d22adf49b8e970aff067ffb936621db09d034f64065a",
+      "digest_version": 2,
+      "hypothesis": "Процессор входит в total напрямую и при RTT 1 мс составляет 63% на grep у S16. Порядок обхода пересобирался на каждом чтении (0.34 с из 0.90 с процессора клиента по профилю), конкатенация префикса была квадратичной (95 мс на 24 МБ против 1.1 мс у bytearray). Плюс сжатие включалось всегда, хотя при дешевом байте процессор дороже полосы: клиент уже измеряет цену байта, по ней и надо решать.",
+      "parents": [
+        "S16"
+      ],
+      "proposal": 19,
+      "research_resources": {
+        "attribution": "unknown",
+        "total_tokens": null,
+        "model_seconds": null
+      },
+      "resources": {
+        "seconds": 0,
+        "tokens_complete": false,
+        "total_tokens": 0
+      },
+      "resources_source": "unknown",
+      "snapshot_error": null,
+      "solution_id": "S19"
+    },
+    {
+      "bundle_error": null,
+      "candidate_id": "S20",
+      "change": "protocol/client.py: порядок DFS считается один раз и сбрасывается с метаданными, префикс на bytearray, выбор сжимать ли пакет по измеренной цене байта с запасом MARGIN и полом FLOOR_SLOPE; protocol/server.py: уровень сжатия из заголовка, ключ кэша сжимаемости по req",
+      "created_at": "2026-11-13T02:55:17.623291+00:00",
+      "digest": "00dc601ee065869a02590137b319d562dd1b4588d9847721285ba996a98dd91f",
+      "digest_version": 2,
+      "hypothesis": "Процессор входит в total напрямую и при RTT 1 мс составляет 63% на grep у S16. Порядок обхода пересобирался на каждом чтении (0.34 с из 0.90 с процессора клиента по профилю), конкатенация префикса была квадратичной (95 мс на 24 МБ против 1.1 мс у bytearray). Плюс сжатие включалось всегда, хотя при дешевом байте процессор дороже полосы: клиент уже измеряет цену байта, по ней и надо решать.",
+      "parents": [
+        "S16"
+      ],
+      "proposal": 20,
+      "research_resources": {
+        "attribution": "unknown",
+        "total_tokens": null,
+        "model_seconds": null
+      },
+      "resources": {
+        "seconds": 0,
+        "tokens_complete": false,
+        "total_tokens": 0
+      },
+      "resources_source": "unknown",
+      "snapshot_error": null,
+      "solution_id": "S20"
+    },
+    {
+      "bundle_error": null,
+      "candidate_id": "S21",
+      "change": "protocol/client.py: (1) _emit сжимает исходящее тело тем же shrink() с признаком в старшем бите длины заголовка, server.unpack уже это понимает; (2) _store(own=True) для первого элемента пакета, чтобы собственное чтение агента не считалось промахом предвыборки; (3) SLOPE_MIN=4096, чтобы цена байта училась и на средних ответах",
+      "created_at": "2026-11-13T06:43:18.283894+00:00",
+      "digest": "d55a8847dbdceb666108b11fbe34e3a30356f0fff499ab042289ea8688bee1a6",
+      "digest_version": 2,
+      "hypothesis": "writes ограничен снизу одним сообщением на мутацию (подтверждение обязано идти после применения, а следующая операция приходит в клиент только после reply, проверено логированием on_op). Значит рычаг не число сообщений, а цена байта: S16 сжимает только ответы сервера, а write несет 128 КБ текста вверх сырым, и при loss 1% штраф за потери пропорционален числу пакетов TCP. Плюс в small_reads у S16 два дефекта учёта: собственное чтение агента попадает в статистику предвыборки как промах и сажает долю попаданий до 0.05, а модель цены байта не набирается на файлах мельче 8 КБ, поэтому предвыборка там выключена совсем.",
+      "parents": [
+        "S16"
+      ],
+      "proposal": 21,
+      "research_resources": {
+        "attribution": "unknown",
+        "total_tokens": null,
+        "model_seconds": null
+      },
+      "resources": {
+        "seconds": 0,
+        "tokens_complete": false,
+        "total_tokens": 0
+      },
+      "resources_source": "unknown",
+      "snapshot_error": null,
+      "solution_id": "S21"
+    },
+    {
+      "bundle_error": null,
+      "candidate_id": "S22",
+      "change": "protocol/client.py: _certainly_absent поднимается на два уровня вверх по известным спискам каталогов вместо проверки только непосредственного родителя; содержит всё из S21 (сжатие исходящего тела, _store own=True, SLOPE_MIN=4096)",
+      "created_at": "2026-11-13T07:02:35.143319+00:00",
+      "digest": "c4a0229b71b761db1b08410c48a7d80cb2c2cb1fa4b14409a7a317682d4711e8",
+      "digest_version": 2,
+      "hypothesis": "Отрицательный stat по несуществующему пути не должен ходить на сервер, если отсутствие доказуемо по известным спискам каталогов. scenario.negative_stats пробует <focus>/<выдуманное слово>/__init__.py: непосредственного родителя там нет в дереве никогда, его списка нет, и S16/S21 уходили на сервер полным round-trip за каждым таким stat (замер: 8 из 8 удаленных stat в small_reads, 33 в session). Снимок полный, а инвалидация выбрасывает список каталога при любом изменении в нем, поэтому известный список деда доказывает отсутствие родителя, а с ним и пути.",
+      "parents": [
+        "S21"
+      ],
+      "proposal": 22,
+      "research_resources": {
+        "attribution": "unknown",
+        "total_tokens": null,
+        "model_seconds": null
+      },
+      "resources": {
+        "seconds": 0,
+        "tokens_complete": false,
+        "total_tokens": 0
+      },
+      "resources_source": "unknown",
+      "snapshot_error": null,
+      "solution_id": "S22"
+    },
+    {
+      "bundle_error": null,
+      "candidate_id": "S23",
+      "change": "protocol/client.py: _certainly_absent поднимается до трех уровней по известным спискам; _emit сжимает исходящий payload через shrink с кэшем вердиктов в self.hint; pack получил флаг сжатия старшим битом длины заголовка. protocol/server.py без изменений.",
+      "created_at": "2026-11-13T07:48:30.417333+00:00",
+      "digest": "759464d2c0b717419c29c49c70ff2dfbac682938cf76a8471a775e9a0a90988c",
+      "digest_version": 2,
+      "hypothesis": "S20 лучше на public (10.57), S22 на train (9.15). Разница в двух механизмах S22, которых нет в S20: сжатие исходящего тела записи (исходящих байт вдвое больше входящих, writes 0.343 -> 0.467) и отрицательный stat по списку деда (закрывает промахи negative_stats без round-trip). Перенос обоих в S20 должен обогнать каждого родителя по совокупности.",
+      "parents": [
+        "S20",
+        "S22"
+      ],
+      "proposal": 23,
+      "research_resources": {
+        "attribution": "unknown",
+        "total_tokens": null,
+        "model_seconds": null
+      },
+      "resources": {
+        "seconds": 0,
+        "tokens_complete": false,
+        "total_tokens": 0
+      },
+      "resources_source": "unknown",
+      "snapshot_error": null,
+      "solution_id": "S23"
+    },
+    {
+      "bundle_error": null,
+      "candidate_id": "S24",
+      "change": "protocol/client.py: _cover режет срез сразу из префикса и ограничивает концом файла, без промежуточной копии pre[:entry[1]].",
+      "created_at": "2026-11-13T08:00:27.490280+00:00",
+      "digest": "98b8f95036593b303624ed872d1efa502f65855aaef97422b1abd7d77035319f",
+      "digest_version": 2,
+      "hypothesis": "Процессор входит в total напрямую и на профиле RTT 1 мс сопоставим с ожиданием. В _cover срез отдавался как pre[:size][off:off+n]: первая операция копировала весь префикс файла, то есть на 4.2 МБ файле 32 копии по 4.2 МБ за полное чтение. Нужен только срез [off, off+n), поэтому убираем промежуточную копию: значение то же, стоимость ниже.",
+      "parents": [
+        "S23"
+      ],
+      "proposal": 24,
+      "research_resources": {
+        "attribution": "unknown",
+        "total_tokens": null,
+        "model_seconds": null
+      },
+      "resources": {
+        "seconds": 0,
+        "tokens_complete": false,
+        "total_tokens": 0
+      },
+      "resources_source": "unknown",
+      "snapshot_error": null,
+      "solution_id": "S24"
+    },
+    {
+      "bundle_error": null,
+      "candidate_id": "S25",
+      "change": "protocol/client.py: RATIO и RATE стали словарями по уровням (замер на 2 МБ текста кейса), _pick_level перебирает уровни от 6 к 2 и берет первый, где экономия байт перекрывает процессор с запасом MARGIN; уровень по-прежнему уезжает в заголовке.",
+      "created_at": "2026-11-13T08:10:11.040319+00:00",
+      "digest": "a9b92fd67277f5f35253cb7d0600fc68be8332dfabf602800951574d52c5cbcc",
+      "digest_version": 2,
+      "hypothesis": "У S24 процессор сервера втрое больше клиентского и не зависит от RTT: это zlib-6 на теле каждого пакета. Level 2 дает 4.05x при 217 МБ/с против 5.03x при 60 МБ/с у level 6: на 20% больше байт, в 3.6 раза меньше процессора. При дешевом байте процессор дороже этих 20%, при дорогом наоборот, поэтому уровень надо выбирать по уже измеряемой цене байта, а не фиксировать.",
+      "parents": [
+        "S24"
+      ],
+      "proposal": 25,
+      "research_resources": {
+        "attribution": "unknown",
+        "total_tokens": null,
+        "model_seconds": null
+      },
+      "resources": {
+        "seconds": 0,
+        "tokens_complete": false,
+        "total_tokens": 0
+      },
+      "resources_source": "unknown",
+      "snapshot_error": null,
+      "solution_id": "S25"
+    },
+    {
+      "bundle_error": null,
+      "candidate_id": "S26",
+      "change": "protocol/client.py: RATIO и RATE стали словарями по уровням 1, 2, 6; _pick_level перебирает все три и возвращает лучший по slope*n*(1-1/ratio) - MARGIN*n*(1/rate+1/decomp), 0 если ни один не выгоден.",
+      "created_at": "2026-11-13T08:21:43.427671+00:00",
+      "digest": "cb1f50b015b7d549adf1e26524e4a90940e2ef896b5f170223f85e582cc638bd",
+      "digest_version": 2,
+      "hypothesis": "S25 не дал эффекта, потому что выбирал первый уровень, прошедший порог, и при дешевом байте level 6 всегда проходил. Но на крупных пакетах level 2 объективно выгоднее: на 4.2 МБ при цене байта 1.6e-7 чистая выгода level 2 это +0.399 с против +0.229 с у level 6. Значит выбирать надо лучший уровень по чистой выгоде (экономия передачи минус процессор), а не первый подходящий.",
+      "parents": [
+        "S24"
+      ],
+      "proposal": 26,
+      "research_resources": {
+        "attribution": "unknown",
+        "total_tokens": null,
+        "model_seconds": null
+      },
+      "resources": {
+        "seconds": 0,
+        "tokens_complete": false,
+        "total_tokens": 0
+      },
+      "resources_source": "unknown",
+      "snapshot_error": null,
+      "solution_id": "S26"
+    },
+    {
+      "bundle_error": null,
+      "candidate_id": "S27",
+      "change": "protocol/client.py: _certainly_absent проверяет только непосредственного родителя (без подъема до трех уровней); _emit не сжимает исходящее тело. Остальное как в S26.",
+      "created_at": "2026-11-13T08:36:54.915216+00:00",
+      "digest": "5573793581918e6c0e8cfff787bd41439430000ea05d574da3f4a3c9003a50a8",
+      "digest_version": 2,
+      "hypothesis": "S26 это стек из девяти механизмов, и два переноса из S22 (сжатие исходящего тела записи, отрицательный stat по списку деда) в нем уже не проверить отдельно. Если убрать оба, качество должно просесть в пределах полосы равенства 5% на public, а версия станет проще и устойчивее, что важно по правилу отбора самый простой из тех, кто хуже лучшего не больше чем на 5%.",
+      "parents": [
+        "S26"
+      ],
+      "proposal": 27,
+      "research_resources": {
+        "attribution": "unknown",
+        "total_tokens": null,
+        "model_seconds": null
+      },
+      "resources": {
+        "seconds": 0,
+        "tokens_complete": false,
+        "total_tokens": 0
+      },
+      "resources_source": "unknown",
+      "snapshot_error": null,
+      "solution_id": "S27"
+    },
+    {
+      "bundle_error": null,
+      "candidate_id": "S28",
+      "change": "protocol/client.py: MAX_BATCH_ITEMS с 128 на 256. Байты по-прежнему ограничивает модель цены через MAX_BATCH_BYTES и _max_bytes.",
+      "created_at": "2026-11-13T09:06:32.833867+00:00",
+      "digest": "6b3718621aae08d94185001ced1e8382c5cd56db9528eb55473a217b02aff8f2",
+      "digest_version": 2,
+      "hypothesis": "В S26 число сообщений на grep доходит до 193 при 3815 операциях, на session до 58 при 624. Модель цены решает, сколько байт брать, но сверху стоит потолок 128 диапазонов на сообщение. Парные замеры показывают, что потолок ограничивает: session 12.96 -> 11.34 с при 256 диапазонах, grep 105.25 -> 103.87. Значит подъем потолка снимает искусственный предел на число мелких файлов в пакете, не заставляя брать лишние байты.",
+      "parents": [
+        "S26"
+      ],
+      "proposal": 28,
+      "research_resources": {
+        "attribution": "unknown",
+        "total_tokens": null,
+        "model_seconds": null
+      },
+      "resources": {
+        "seconds": 0,
+        "tokens_complete": false,
+        "total_tokens": 0
+      },
+      "resources_source": "unknown",
+      "snapshot_error": null,
+      "solution_id": "S28"
+    },
+    {
+      "bundle_error": null,
+      "candidate_id": "S29",
+      "change": "protocol/client.py: SAFETY 0.25 -> 0.5, MARGIN 4.0 -> 8.0. Логика не менялась, это проверка чувствительности.",
+      "created_at": "2026-11-13T09:15:25.797240+00:00",
+      "digest": "7e80e651c13b95b930dd719eb3d8321e081bfff14dd71923c93ae77d065b7418",
+      "digest_version": 2,
+      "hypothesis": "S26 держится на четырех константах, подобранных по train. Проверка робастности: если сдвинуть SAFETY вдвое (0.25 -> 0.5) и MARGIN вдвое (4 -> 8) в сторону осторожности, качество должно просесть незначительно. Большая просадка означала бы, что версия держится на подгонке, и это риск финалиста. Сдвиги только в сторону осторожности, то есть улучшить балл они не могут.",
+      "parents": [
+        "S26"
+      ],
+      "proposal": 29,
+      "research_resources": {
+        "attribution": "unknown",
+        "total_tokens": null,
+        "model_seconds": null
+      },
+      "resources": {
+        "seconds": 0,
+        "tokens_complete": false,
+        "total_tokens": 0
+      },
+      "resources_source": "unknown",
+      "snapshot_error": null,
+      "solution_id": "S29"
+    },
+    {
+      "bundle_error": null,
+      "candidate_id": "S30",
+      "change": "protocol/client.py: добавлен _safety(), возвращающий запас из измеренной доли попаданий (0.10 / 0.25 / 0.40); оба места с фиксированным SAFETY теперь берут его оттуда.",
+      "created_at": "2026-11-13T09:24:09.007850+00:00",
+      "digest": "3f9d223549dabd5756b04ad6f699e8f52a013c767e0c719a4983c31f248af22b",
+      "digest_version": 2,
+      "hypothesis": "S29 показал, что S26 чувствителен к подобранным константам: удвоение SAFETY и MARGIN стоило 0.54 на train и 1.40 на public. Но клиент уже измеряет долю попаданий предвыборки, а это прямая оценка вероятности, а не константа. Запас можно считать от нее: 0.10 при доле выше 0.85 (grep предсказуем), 0.40 при доле ниже 0.65 (small_reads часто мимо). Гипотеза: адаптивный запас даст не меньше качества и будет устойчивее к смене дерева.",
+      "parents": [
+        "S26"
+      ],
+      "proposal": 30,
+      "research_resources": {
+        "attribution": "unknown",
+        "total_tokens": null,
+        "model_seconds": null
+      },
+      "resources": {
+        "seconds": 0,
+        "tokens_complete": false,
+        "total_tokens": 0
+      },
+      "resources_source": "unknown",
+      "snapshot_error": null,
+      "solution_id": "S30"
+    }
+  ],
+  "research_usage": null,
+  "measurements": [
+    {
+      "candidate_id": "S01",
+      "comparison": {
+        "conditions_id": "ar02-v2-arena-runner-9slots",
+        "dataset_id": "ar02-v2-train",
+        "split": "train",
+        "subset_id": "7d75af4287d6fd2dee4b831d6d69713228238c7a4b7b2017ec124be7f6acf3e1"
+      },
+      "completion_order": 1,
+      "digest": "c8520b087127d9d39164d5ef1253c9056511789ef463bcc3a0b79e5be25822ed",
+      "elapsed_seconds": 284.81508,
+      "error": null,
+      "evidence": {
+        "evaluation_id": "1267cb37b61e60dacaadd14fb25e5a15749a7a71d1f80fc2ded699c144cf6b5f",
+        "record": "/workspace/cases/ar02/campaigns/ar02-main-20261112/board/train-S01-full.json"
+      },
+      "finished_at": "2026-11-12T18:41:56.469238+00:00",
+      "job": "http://train-evaluator:8080",
+      "judge": {
+        "seconds": 99.531641372,
+        "tokens_complete": true,
+        "total_tokens": 0
+      },
+      "measurement_id": "train-S01-full",
+      "proposal_count_at_finish": 1,
+      "score": 1.0067504560841696,
+      "solver": {
+        "seconds": 1841.626861465009,
+        "tokens_complete": true,
+        "total_tokens": 0
+      },
+      "started_at": "2026-11-12T18:37:11.654158+00:00",
+      "state": "succeeded"
+    },
+    {
+      "candidate_id": "S01",
+      "comparison": {
+        "conditions_id": "ar02-v2-arena-runner-9slots",
+        "dataset_id": "ar02-v2-public",
+        "split": "public",
+        "subset_id": "all"
+      },
+      "completion_order": 2,
+      "digest": "c8520b087127d9d39164d5ef1253c9056511789ef463bcc3a0b79e5be25822ed",
+      "elapsed_seconds": 424.988999,
+      "error": null,
+      "evidence": null,
+      "finished_at": "2026-11-12T18:49:09.139223+00:00",
+      "job": "http://public-evaluator:8080",
+      "judge": null,
+      "measurement_id": "public-S01-all",
+      "proposal_count_at_finish": 1,
+      "score": 1.0025652999604935,
+      "solver": null,
+      "started_at": "2026-11-12T18:42:04.150224+00:00",
+      "state": "succeeded"
+    },
+    {
+      "candidate_id": "S02",
+      "comparison": {
+        "conditions_id": "ar02-v2-arena-runner-9slots",
+        "dataset_id": "ar02-v2-train",
+        "split": "train",
+        "subset_id": "7d75af4287d6fd2dee4b831d6d69713228238c7a4b7b2017ec124be7f6acf3e1"
+      },
+      "completion_order": 3,
+      "digest": "84ddd1db026d8c47be9bacd438c1dfbcbcf3554f4998ae512a448b021c8feaa2",
+      "elapsed_seconds": 196.95305,
+      "error": null,
+      "evidence": {
+        "evaluation_id": "405768140bc9495382fc0e08aabeb431b19a5880e600211c004870232875da2b",
+        "record": "/workspace/cases/ar02/campaigns/ar02-main-20261112/board/train-S02-full.json"
+      },
+      "finished_at": "2026-11-12T19:37:46.108019+00:00",
+      "job": "http://train-evaluator:8080",
+      "judge": {
+        "seconds": 81.768039323,
+        "tokens_complete": true,
+        "total_tokens": 0
+      },
+      "measurement_id": "train-S02-full",
+      "proposal_count_at_finish": 2,
+      "score": 3.9335751876966407,
+      "solver": {
+        "seconds": 1309.8836856470016,
+        "tokens_complete": true,
+        "total_tokens": 0
+      },
+      "started_at": "2026-11-12T19:34:29.154969+00:00",
+      "state": "succeeded"
+    },
+    {
+      "candidate_id": "S02",
+      "comparison": {
+        "conditions_id": "ar02-v2-arena-runner-9slots",
+        "dataset_id": "ar02-v2-public",
+        "split": "public",
+        "subset_id": "all"
+      },
+      "completion_order": 4,
+      "digest": "84ddd1db026d8c47be9bacd438c1dfbcbcf3554f4998ae512a448b021c8feaa2",
+      "elapsed_seconds": 83.002339,
+      "error": null,
+      "evidence": null,
+      "finished_at": "2026-11-12T19:42:51.220297+00:00",
+      "job": "http://public-evaluator:8080",
+      "judge": null,
+      "measurement_id": "public-s02-all",
+      "proposal_count_at_finish": 2,
+      "score": 4.001420132299633,
+      "solver": null,
+      "started_at": "2026-11-12T19:41:28.217958+00:00",
+      "state": "succeeded"
+    },
+    {
+      "candidate_id": "S03",
+      "comparison": {
+        "conditions_id": "ar02-v2-arena-runner-9slots",
+        "dataset_id": "ar02-v2-train",
+        "split": "train",
+        "subset_id": "7d75af4287d6fd2dee4b831d6d69713228238c7a4b7b2017ec124be7f6acf3e1"
+      },
+      "completion_order": 5,
+      "digest": "4efb263bb3d39b7fbce7fa59ceff9951a434190a0195cf0a0fd8a60ae13f71d5",
+      "elapsed_seconds": 179.047591,
+      "error": null,
+      "evidence": {
+        "evaluation_id": "51c8a090ab68378aadeeac464340353cb3f63b79d019985ab83c9c4b42226f15",
+        "record": "/workspace/cases/ar02/campaigns/ar02-main-20261112/board/train-S03-full.json"
+      },
+      "finished_at": "2026-11-12T20:34:13.640180+00:00",
+      "job": "http://train-evaluator:8080",
+      "judge": {
+        "seconds": 73.600909357,
+        "tokens_complete": true,
+        "total_tokens": 0
+      },
+      "measurement_id": "train-S03-full",
+      "proposal_count_at_finish": 3,
+      "score": 4.823575696265782,
+      "solver": {
+        "seconds": 1152.6745368040083,
+        "tokens_complete": true,
+        "total_tokens": 0
+      },
+      "started_at": "2026-11-12T20:31:14.592589+00:00",
+      "state": "succeeded"
+    },
+    {
+      "candidate_id": "S04",
+      "comparison": {
+        "conditions_id": "ar02-v2-arena-runner-9slots",
+        "dataset_id": "ar02-v2-train",
+        "split": "train",
+        "subset_id": "7d75af4287d6fd2dee4b831d6d69713228238c7a4b7b2017ec124be7f6acf3e1"
+      },
+      "completion_order": 6,
+      "digest": "8f937d77703f0f16ce7cf8472a4de19b5dc17ac253ed6588e5148b5941d2d186",
+      "elapsed_seconds": 174.493166,
+      "error": null,
+      "evidence": {
+        "evaluation_id": "f0cbc16a71151aa370d3abaf2c7d3d6c7382d9b2dcd5e281d22e70b20cf8f905",
+        "record": "/workspace/cases/ar02/campaigns/ar02-main-20261112/board/train-S04-full.json"
+      },
+      "finished_at": "2026-11-12T20:52:11.701483+00:00",
+      "job": "http://train-evaluator:8080",
+      "judge": {
+        "seconds": 73.081824713,
+        "tokens_complete": true,
+        "total_tokens": 0
+      },
+      "measurement_id": "train-S04-full",
+      "proposal_count_at_finish": 4,
+      "score": 4.652960445527435,
+      "solver": {
+        "seconds": 1172.5656935729858,
+        "tokens_complete": true,
+        "total_tokens": 0
+      },
+      "started_at": "2026-11-12T20:49:17.208317+00:00",
+      "state": "succeeded"
+    },
+    {
+      "candidate_id": "S05",
+      "comparison": {
+        "conditions_id": "ar02-v2-arena-runner-9slots",
+        "dataset_id": "ar02-v2-train",
+        "split": "train",
+        "subset_id": "7d75af4287d6fd2dee4b831d6d69713228238c7a4b7b2017ec124be7f6acf3e1"
+      },
+      "completion_order": 7,
+      "digest": "1762e18491185677b4a3460c15c87f22552dc5d1744dc6f91fb8f748376de169",
+      "elapsed_seconds": 280.211253,
+      "error": null,
+      "evidence": {
+        "evaluation_id": "74dfd93528cfb076d826c1d029967aae4b70996b13865b4841abea75c534aea2",
+        "record": "/workspace/cases/ar02/campaigns/ar02-main-20261112/board/train-S05-full.json"
+      },
+      "finished_at": "2026-11-12T21:00:47.321465+00:00",
+      "job": "http://train-evaluator:8080",
+      "judge": {
+        "seconds": 124.90183661100001,
+        "tokens_complete": true,
+        "total_tokens": 0
+      },
+      "measurement_id": "train-S05-full",
+      "proposal_count_at_finish": 5,
+      "score": 4.938890447865417,
+      "solver": {
+        "seconds": 2018.7595543819734,
+        "tokens_complete": true,
+        "total_tokens": 0
+      },
+      "started_at": "2026-11-12T20:56:07.110212+00:00",
+      "state": "succeeded"
+    },
+    {
+      "candidate_id": "S06",
+      "comparison": {
+        "conditions_id": "ar02-v2-arena-runner-9slots",
+        "dataset_id": "ar02-v2-train",
+        "split": "train",
+        "subset_id": "7d75af4287d6fd2dee4b831d6d69713228238c7a4b7b2017ec124be7f6acf3e1"
+      },
+      "completion_order": 8,
+      "digest": "409fd272103cd7a092f227e0af2595efb89d94ce2c71c8c261a0b0330d43e6f7",
+      "elapsed_seconds": 884.54421,
+      "error": null,
+      "evidence": {
+        "evaluation_id": "36e18dd39139164a1f702f7cbb62d89b349dc205c656b72f06b45845e132586c",
+        "record": "board/train-S06-full.json"
+      },
+      "finished_at": "2026-11-12T21:27:39.645647+00:00",
+      "job": "http://train-evaluator:8080",
+      "judge": {
+        "seconds": 92.663511697,
+        "tokens_complete": true,
+        "total_tokens": 0
+      },
+      "measurement_id": "train-S06-full",
+      "proposal_count_at_finish": 6,
+      "score": 4.421422140008621,
+      "solver": {
+        "seconds": 1557.783493877987,
+        "tokens_complete": true,
+        "total_tokens": 0
+      },
+      "started_at": "2026-11-12T21:12:55.101437+00:00",
+      "state": "succeeded"
+    },
+    {
+      "candidate_id": "S07",
+      "comparison": {
+        "conditions_id": "ar02-v2-arena-runner-9slots",
+        "dataset_id": "ar02-v2-train",
+        "split": "train",
+        "subset_id": "7d75af4287d6fd2dee4b831d6d69713228238c7a4b7b2017ec124be7f6acf3e1"
+      },
+      "completion_order": 9,
+      "digest": "f52145631a6b87a4aa37e3b33166d1770466e1bda51e7c87f0cb70f73315904b",
+      "elapsed_seconds": 241.141471,
+      "error": null,
+      "evidence": {
+        "evaluation_id": "df5a3fdc4b670cce108a609af1500b7a75d2d545d604e7472e7b3e99ed7e4c90",
+        "record": "board/train-S07-full.json"
+      },
+      "finished_at": "2026-11-12T21:48:44.303231+00:00",
+      "job": "http://train-evaluator:8080",
+      "judge": {
+        "seconds": 95.935920702,
+        "tokens_complete": true,
+        "total_tokens": 0
+      },
+      "measurement_id": "train-S07-full",
+      "proposal_count_at_finish": 7,
+      "score": 4.886196914956623,
+      "solver": {
+        "seconds": 1643.2132475379767,
+        "tokens_complete": true,
+        "total_tokens": 0
+      },
+      "started_at": "2026-11-12T21:44:43.161760+00:00",
+      "state": "succeeded"
+    },
+    {
+      "candidate_id": "S08",
+      "comparison": {
+        "conditions_id": "ar02-v2-arena-runner-9slots",
+        "dataset_id": "ar02-v2-train",
+        "split": "train",
+        "subset_id": "7d75af4287d6fd2dee4b831d6d69713228238c7a4b7b2017ec124be7f6acf3e1"
+      },
+      "completion_order": 10,
+      "digest": "dbd157ceaef151a8556f024a806703af4bb43c06346251248f1d57ba78c2a224",
+      "elapsed_seconds": 331.832143,
+      "error": null,
+      "evidence": {
+        "evaluation_id": "bbea1a03bc74c168615c209129840c92aef4f6173aea7c0d52a5a6d259666072",
+        "record": "cases/ar02/campaigns/ar02-main-20261112/board/train-S08-full.json"
+      },
+      "finished_at": "2026-11-12T22:28:32.296958+00:00",
+      "job": "http://train-evaluator:8080",
+      "judge": {
+        "seconds": 118.452354109,
+        "tokens_complete": true,
+        "total_tokens": 0
+      },
+      "measurement_id": "train-S08-full",
+      "proposal_count_at_finish": 8,
+      "score": 5.063443895681343,
+      "solver": {
+        "seconds": 2099.2401840809616,
+        "tokens_complete": true,
+        "total_tokens": 0
+      },
+      "started_at": "2026-11-12T22:23:00.464815+00:00",
+      "state": "succeeded"
+    },
+    {
+      "candidate_id": "S09",
+      "comparison": {
+        "conditions_id": "ar02-v2-arena-runner-9slots",
+        "dataset_id": "ar02-v2-train",
+        "split": "train",
+        "subset_id": "7d75af4287d6fd2dee4b831d6d69713228238c7a4b7b2017ec124be7f6acf3e1"
+      },
+      "completion_order": 11,
+      "digest": "8bcab5069d0b636fdb2d3cfc7d528d63c5b3361d4ddfefb948979a49ec287fb3",
+      "elapsed_seconds": 291.955108,
+      "error": null,
+      "evidence": {
+        "evaluation_id": "b328110d6b4f0ce1fc550d9ed5654a934bc3116d8101bfd039d2fc7e6a28f521",
+        "record": "cases/ar02/campaigns/ar02-main-20261112/board/train-S09-full.json"
+      },
+      "finished_at": "2026-11-12T22:42:08.084008+00:00",
+      "job": "http://train-evaluator:8080",
+      "judge": {
+        "seconds": 117.700902332,
+        "tokens_complete": true,
+        "total_tokens": 0
+      },
+      "measurement_id": "train-S09-full",
+      "proposal_count_at_finish": 9,
+      "score": 5.348342373973323,
+      "solver": {
+        "seconds": 2062.4959750150156,
+        "tokens_complete": true,
+        "total_tokens": 0
+      },
+      "started_at": "2026-11-12T22:37:16.128900+00:00",
+      "state": "succeeded"
+    },
+    {
+      "candidate_id": "S10",
+      "comparison": {
+        "conditions_id": "ar02-v2-arena-runner-9slots",
+        "dataset_id": "ar02-v2-train",
+        "split": "train",
+        "subset_id": "7d75af4287d6fd2dee4b831d6d69713228238c7a4b7b2017ec124be7f6acf3e1"
+      },
+      "completion_order": 12,
+      "digest": "3b0e0cc5c188727d14310e4565097e6ebd057bad7ee290714d738beb2af6872d",
+      "elapsed_seconds": 301.050098,
+      "error": null,
+      "evidence": {
+        "evaluation_id": "3cf8ff4bc546371510f723bfb0d35600c7e84427d0b0bb02efe6fc4cb5f8e34b",
+        "record": "cases/ar02/campaigns/ar02-main-20261112/board/train-S10-full.json"
+      },
+      "finished_at": "2026-11-12T22:54:07.011852+00:00",
+      "job": "http://train-evaluator:8080",
+      "judge": {
+        "seconds": 120.779564143,
+        "tokens_complete": true,
+        "total_tokens": 0
+      },
+      "measurement_id": "train-S10-full",
+      "proposal_count_at_finish": 10,
+      "score": 5.489028184248844,
+      "solver": {
+        "seconds": 2186.2178611739837,
+        "tokens_complete": true,
+        "total_tokens": 0
+      },
+      "started_at": "2026-11-12T22:49:05.961754+00:00",
+      "state": "succeeded"
+    },
+    {
+      "candidate_id": "S11",
+      "comparison": {
+        "conditions_id": "ar02-v2-arena-runner-9slots",
+        "dataset_id": "ar02-v2-train",
+        "split": "train",
+        "subset_id": "7d75af4287d6fd2dee4b831d6d69713228238c7a4b7b2017ec124be7f6acf3e1"
+      },
+      "completion_order": 13,
+      "digest": "0a6a786b56597203335d3b4a998ea74ff797142b9e774a78d36696332641927f",
+      "elapsed_seconds": 242.450558,
+      "error": null,
+      "evidence": {
+        "evaluation_id": "987e1932a626276355d5e8e69610500c8b05ae3c1d0236ebf4e62157e827b4fe",
+        "record": "cases/ar02/campaigns/ar02-main-20261112/board/train-S11-full.json"
+      },
+      "finished_at": "2026-11-12T23:03:01.397704+00:00",
+      "job": "http://train-evaluator:8080",
+      "judge": {
+        "seconds": 102.523525699,
+        "tokens_complete": true,
+        "total_tokens": 0
+      },
+      "measurement_id": "train-S11-full",
+      "proposal_count_at_finish": 11,
+      "score": 4.867633346916907,
+      "solver": {
+        "seconds": 1609.562197597017,
+        "tokens_complete": true,
+        "total_tokens": 0
+      },
+      "started_at": "2026-11-12T22:58:58.947146+00:00",
+      "state": "succeeded"
+    },
+    {
+      "candidate_id": "S12",
+      "comparison": {
+        "conditions_id": "ar02-v2-arena-runner-9slots",
+        "dataset_id": "ar02-v2-train",
+        "split": "train",
+        "subset_id": "7d75af4287d6fd2dee4b831d6d69713228238c7a4b7b2017ec124be7f6acf3e1"
+      },
+      "completion_order": 14,
+      "digest": "984a540ec771993ae4940c412846dd455fa036d9a6d4e4768fdf05bca943e8e5",
+      "elapsed_seconds": 259.761219,
+      "error": null,
+      "evidence": {
+        "evaluation_id": "6cf201ce15026d9b6091b8753d7ccab457f46103014a8419e4ba78e62ea9d497",
+        "record": "cases/ar02/campaigns/ar02-main-20261112/board/train-S12-full.json"
+      },
+      "finished_at": "2026-11-12T23:34:31.292309+00:00",
+      "job": "http://train-evaluator:8080",
+      "judge": {
+        "seconds": 83.665916922,
+        "tokens_complete": true,
+        "total_tokens": 0
+      },
+      "measurement_id": "train-S12-full",
+      "proposal_count_at_finish": 12,
+      "score": 5.44533155515293,
+      "solver": {
+        "seconds": 1332.8738302020174,
+        "tokens_complete": true,
+        "total_tokens": 0
+      },
+      "started_at": "2026-11-12T23:30:11.531090+00:00",
+      "state": "succeeded"
+    },
+    {
+      "candidate_id": "S13",
+      "comparison": {
+        "conditions_id": "ar02-v2-arena-runner-9slots",
+        "dataset_id": "ar02-v2-train",
+        "split": "train",
+        "subset_id": "7d75af4287d6fd2dee4b831d6d69713228238c7a4b7b2017ec124be7f6acf3e1"
+      },
+      "completion_order": 15,
+      "digest": "9edb87a827cea112b1c4a71cd84a1569f6890c31ccd45131044041880d1f3f3b",
+      "elapsed_seconds": 285.550898,
+      "error": null,
+      "evidence": {
+        "evaluation_id": "7056b897c9d44df232c8eb1c73f68dc8c22d36cb12e0e5921df3bb3c3e4dd2a6",
+        "record": "cases/ar02/campaigns/ar02-main-20261112/board/train-S13-full.json"
+      },
+      "finished_at": "2026-11-12T23:52:42.361508+00:00",
+      "job": "http://train-evaluator:8080",
+      "judge": {
+        "seconds": 81.079797796,
+        "tokens_complete": true,
+        "total_tokens": 0
+      },
+      "measurement_id": "train-S13-full",
+      "proposal_count_at_finish": 13,
+      "score": 5.701894279665023,
+      "solver": {
+        "seconds": 1326.1545941410113,
+        "tokens_complete": true,
+        "total_tokens": 0
+      },
+      "started_at": "2026-11-12T23:47:56.810610+00:00",
+      "state": "succeeded"
+    },
+    {
+      "candidate_id": "S04",
+      "comparison": {
+        "conditions_id": "ar02-v2-arena-runner-9slots",
+        "dataset_id": "ar02-v2-public",
+        "split": "public",
+        "subset_id": "all"
+      },
+      "completion_order": 17,
+      "digest": "8f937d77703f0f16ce7cf8472a4de19b5dc17ac253ed6588e5148b5941d2d186",
+      "elapsed_seconds": 248.716187,
+      "error": null,
+      "evidence": null,
+      "finished_at": "2026-11-13T00:00:37.386968+00:00",
+      "job": "http://public-evaluator:8080",
+      "judge": null,
+      "measurement_id": "public-s04-all",
+      "proposal_count_at_finish": 13,
+      "score": 0.0,
+      "solver": null,
+      "started_at": "2026-11-12T23:56:28.670781+00:00",
+      "state": "succeeded"
+    },
+    {
+      "candidate_id": "S06",
+      "comparison": {
+        "conditions_id": "ar02-v2-arena-runner-9slots",
+        "dataset_id": "ar02-v2-public",
+        "split": "public",
+        "subset_id": "all"
+      },
+      "completion_order": 19,
+      "digest": "409fd272103cd7a092f227e0af2595efb89d94ce2c71c8c261a0b0330d43e6f7",
+      "elapsed_seconds": 1227.137531,
+      "error": "evaluation_failed",
+      "evidence": null,
+      "finished_at": "2026-11-13T00:16:55.813566+00:00",
+      "job": "http://public-evaluator:8080",
+      "judge": null,
+      "measurement_id": "public-s06-all",
+      "proposal_count_at_finish": 13,
+      "score": null,
+      "solver": null,
+      "started_at": "2026-11-12T23:56:28.676035+00:00",
+      "state": "failed"
+    },
+    {
+      "candidate_id": "S03",
+      "comparison": {
+        "conditions_id": "ar02-v2-arena-runner-9slots",
+        "dataset_id": "ar02-v2-public",
+        "split": "public",
+        "subset_id": "all"
+      },
+      "completion_order": 16,
+      "digest": "4efb263bb3d39b7fbce7fa59ceff9951a434190a0195cf0a0fd8a60ae13f71d5",
+      "elapsed_seconds": 207.793304,
+      "error": null,
+      "evidence": null,
+      "finished_at": "2026-11-12T23:59:56.477427+00:00",
+      "job": "http://public-evaluator:8080",
+      "judge": null,
+      "measurement_id": "public-s03-all",
+      "proposal_count_at_finish": 13,
+      "score": 0.0,
+      "solver": null,
+      "started_at": "2026-11-12T23:56:28.684123+00:00",
+      "state": "succeeded"
+    },
+    {
+      "candidate_id": "S05",
+      "comparison": {
+        "conditions_id": "ar02-v2-arena-runner-9slots",
+        "dataset_id": "ar02-v2-public",
+        "split": "public",
+        "subset_id": "all"
+      },
+      "completion_order": 18,
+      "digest": "1762e18491185677b4a3460c15c87f22552dc5d1744dc6f91fb8f748376de169",
+      "elapsed_seconds": 266.348284,
+      "error": null,
+      "evidence": null,
+      "finished_at": "2026-11-13T00:00:55.039268+00:00",
+      "job": "http://public-evaluator:8080",
+      "judge": null,
+      "measurement_id": "public-s05-all",
+      "proposal_count_at_finish": 13,
+      "score": 0.0,
+      "solver": null,
+      "started_at": "2026-11-12T23:56:28.690984+00:00",
+      "state": "succeeded"
+    },
+    {
+      "candidate_id": "S10",
+      "comparison": {
+        "conditions_id": "ar02-v2-arena-runner-9slots",
+        "dataset_id": "ar02-v2-public",
+        "split": "public",
+        "subset_id": "all"
+      },
+      "completion_order": 21,
+      "digest": "3b0e0cc5c188727d14310e4565097e6ebd057bad7ee290714d738beb2af6872d",
+      "elapsed_seconds": 266.079684,
+      "error": null,
+      "evidence": null,
+      "finished_at": "2026-11-13T00:23:07.972769+00:00",
+      "job": "http://public-evaluator:8080",
+      "judge": null,
+      "measurement_id": "public-S10-all",
+      "proposal_count_at_finish": 13,
+      "score": 6.025165163045001,
+      "solver": null,
+      "started_at": "2026-11-13T00:18:41.893085+00:00",
+      "state": "succeeded"
+    },
+    {
+      "candidate_id": "S13",
+      "comparison": {
+        "conditions_id": "ar02-v2-arena-runner-9slots",
+        "dataset_id": "ar02-v2-public",
+        "split": "public",
+        "subset_id": "all"
+      },
+      "completion_order": 22,
+      "digest": "9edb87a827cea112b1c4a71cd84a1569f6890c31ccd45131044041880d1f3f3b",
+      "elapsed_seconds": 266.079336,
+      "error": null,
+      "evidence": null,
+      "finished_at": "2026-11-13T00:23:07.978310+00:00",
+      "job": "http://public-evaluator:8080",
+      "judge": null,
+      "measurement_id": "public-S13-all",
+      "proposal_count_at_finish": 13,
+      "score": 5.373181082329668,
+      "solver": null,
+      "started_at": "2026-11-13T00:18:41.898974+00:00",
+      "state": "succeeded"
+    },
+    {
+      "candidate_id": "S07",
+      "comparison": {
+        "conditions_id": "ar02-v2-arena-runner-9slots",
+        "dataset_id": "ar02-v2-public",
+        "split": "public",
+        "subset_id": "all"
+      },
+      "completion_order": 20,
+      "digest": "f52145631a6b87a4aa37e3b33166d1770466e1bda51e7c87f0cb70f73315904b",
+      "elapsed_seconds": 227.770877,
+      "error": null,
+      "evidence": null,
+      "finished_at": "2026-11-13T00:22:29.689399+00:00",
+      "job": "http://public-evaluator:8080",
+      "judge": null,
+      "measurement_id": "public-S07-all",
+      "proposal_count_at_finish": 13,
+      "score": 5.312824419268101,
+      "solver": null,
+      "started_at": "2026-11-13T00:18:41.918522+00:00",
+      "state": "succeeded"
+    },
+    {
+      "candidate_id": "S06",
+      "comparison": {
+        "conditions_id": "ar02-v2-arena-runner-9slots",
+        "dataset_id": "ar02-v2-public",
+        "split": "public",
+        "subset_id": "all"
+      },
+      "completion_order": 23,
+      "digest": "409fd272103cd7a092f227e0af2595efb89d94ce2c71c8c261a0b0330d43e6f7",
+      "elapsed_seconds": 1658.34519,
+      "error": "evaluation_failed",
+      "evidence": null,
+      "finished_at": "2026-11-13T00:46:20.268633+00:00",
+      "job": "http://public-evaluator:8080",
+      "judge": null,
+      "measurement_id": "public-S06-all",
+      "proposal_count_at_finish": 13,
+      "score": null,
+      "solver": null,
+      "started_at": "2026-11-13T00:18:41.923443+00:00",
+      "state": "failed"
+    },
+    {
+      "candidate_id": "S06",
+      "comparison": {
+        "conditions_id": "ar02-v2-arena-runner-9slots",
+        "dataset_id": "ar02-v2-public",
+        "split": "public",
+        "subset_id": "all"
+      },
+      "completion_order": 24,
+      "digest": "409fd272103cd7a092f227e0af2595efb89d94ce2c71c8c261a0b0330d43e6f7",
+      "elapsed_seconds": 83.026735,
+      "error": null,
+      "evidence": null,
+      "finished_at": "2026-11-13T00:47:45.878170+00:00",
+      "job": "http://public-evaluator:8080",
+      "judge": null,
+      "measurement_id": "public-s06c-all",
+      "proposal_count_at_finish": 13,
+      "score": 4.766290081931301,
+      "solver": null,
+      "started_at": "2026-11-13T00:46:22.851435+00:00",
+      "state": "succeeded"
+    },
+    {
+      "candidate_id": "S14",
+      "comparison": {
+        "conditions_id": "ar02-v2-arena-runner-9slots",
+        "dataset_id": "ar02-v2-train",
+        "split": "train",
+        "subset_id": "7d75af4287d6fd2dee4b831d6d69713228238c7a4b7b2017ec124be7f6acf3e1"
+      },
+      "completion_order": 25,
+      "digest": "d66c2fe6513a9fcfcc48163a35b5b560732292c4c1d3c831b15cb5b2783a341d",
+      "elapsed_seconds": 188.108618,
+      "error": null,
+      "evidence": {
+        "evaluation_id": "576fa1c2891e7529b2267cdec4207afa1660e6f75f0cf9eb36f71ec0b4546112",
+        "record": "/workspace/cases/ar02/campaigns/ar02-main-20261112/board/train-S14-full.json"
+      },
+      "finished_at": "2026-11-13T01:07:25.750595+00:00",
+      "job": "http://train-evaluator:8080",
+      "judge": {
+        "seconds": 82.24933681,
+        "tokens_complete": true,
+        "total_tokens": 0
+      },
+      "measurement_id": "train-S14-full",
+      "proposal_count_at_finish": 14,
+      "score": 6.363529535914125,
+      "solver": {
+        "seconds": 1238.9267736059883,
+        "tokens_complete": true,
+        "total_tokens": 0
+      },
+      "started_at": "2026-11-13T01:04:17.641977+00:00",
+      "state": "succeeded"
+    },
+    {
+      "candidate_id": "S15",
+      "comparison": {
+        "conditions_id": "ar02-v2-arena-runner-9slots",
+        "dataset_id": "ar02-v2-train",
+        "split": "train",
+        "subset_id": "7d75af4287d6fd2dee4b831d6d69713228238c7a4b7b2017ec124be7f6acf3e1"
+      },
+      "completion_order": 26,
+      "digest": "d243ae180798016c933185653a4ed8adf03f449d6996e86e621d1121f3a178c7",
+      "elapsed_seconds": 215.67204,
+      "error": null,
+      "evidence": {
+        "evaluation_id": "ec37b293c01a13f7943bc4b9a9f2b67da9d7bcf87faa14d45883fcf13bd84271",
+        "record": "/workspace/cases/ar02/campaigns/ar02-main-20261112/board/train-S15-full.json"
+      },
+      "finished_at": "2026-11-13T01:15:27.710255+00:00",
+      "job": "http://train-evaluator:8080",
+      "judge": {
+        "seconds": 79.297137234,
+        "tokens_complete": true,
+        "total_tokens": 0
+      },
+      "measurement_id": "train-S15-full",
+      "proposal_count_at_finish": 15,
+      "score": 6.518415780014442,
+      "solver": {
+        "seconds": 1324.8614737329626,
+        "tokens_complete": true,
+        "total_tokens": 0
+      },
+      "started_at": "2026-11-13T01:11:52.038215+00:00",
+      "state": "succeeded"
+    },
+    {
+      "candidate_id": "S16",
+      "comparison": {
+        "conditions_id": "ar02-v2-arena-runner-9slots",
+        "dataset_id": "ar02-v2-train",
+        "split": "train",
+        "subset_id": "7d75af4287d6fd2dee4b831d6d69713228238c7a4b7b2017ec124be7f6acf3e1"
+      },
+      "completion_order": 27,
+      "digest": "fcb6ca12cef021e242e6283975f4e511d9560b7cecdc2ef4564d1846f1bfcb03",
+      "elapsed_seconds": 234.658443,
+      "error": null,
+      "evidence": {
+        "evaluation_id": "c904f7f91061cf436f411236b77ba09341c2097ae7ef61d3eb2191cc165cc82c",
+        "record": "/workspace/cases/ar02/campaigns/ar02-main-20261112/board/train-S16-full.json"
+      },
+      "finished_at": "2026-11-13T01:25:39.347039+00:00",
+      "job": "http://train-evaluator:8080",
+      "judge": {
+        "seconds": 83.901391313,
+        "tokens_complete": true,
+        "total_tokens": 0
+      },
+      "measurement_id": "train-S16-full",
+      "proposal_count_at_finish": 16,
+      "score": 8.574768724516753,
+      "solver": {
+        "seconds": 1484.731704477028,
+        "tokens_complete": true,
+        "total_tokens": 0
+      },
+      "started_at": "2026-11-13T01:21:44.688596+00:00",
+      "state": "succeeded"
+    },
+    {
+      "candidate_id": "S17",
+      "comparison": {
+        "conditions_id": "ar02-v2-arena-runner-9slots",
+        "dataset_id": "ar02-v2-train",
+        "split": "train",
+        "subset_id": "7d75af4287d6fd2dee4b831d6d69713228238c7a4b7b2017ec124be7f6acf3e1"
+      },
+      "completion_order": 28,
+      "digest": "70eaa9bc0f3a69638a3ca35d1d3dff2a0a6671058e772179298c69c4ef257cda",
+      "elapsed_seconds": 287.561202,
+      "error": null,
+      "evidence": {
+        "evaluation_id": "1491a929811de7ba5f318dd655ab643337b1fa1bd15fa27c59eefb6b8b6a08f7",
+        "record": "/workspace/cases/ar02/campaigns/ar02-main-20261112/board/train-S17-full.json"
+      },
+      "finished_at": "2026-11-13T01:34:44.471398+00:00",
+      "job": "http://train-evaluator:8080",
+      "judge": {
+        "seconds": 91.69936203500001,
+        "tokens_complete": true,
+        "total_tokens": 0
+      },
+      "measurement_id": "train-S17-full",
+      "proposal_count_at_finish": 17,
+      "score": 8.537582565674494,
+      "solver": {
+        "seconds": 1582.742163436018,
+        "tokens_complete": true,
+        "total_tokens": 0
+      },
+      "started_at": "2026-11-13T01:29:56.910196+00:00",
+      "state": "succeeded"
+    },
+    {
+      "candidate_id": "S15",
+      "comparison": {
+        "conditions_id": "ar02-v2-arena-runner-9slots",
+        "dataset_id": "ar02-v2-public",
+        "split": "public",
+        "subset_id": "all"
+      },
+      "completion_order": 29,
+      "digest": "d243ae180798016c933185653a4ed8adf03f449d6996e86e621d1121f3a178c7",
+      "elapsed_seconds": 83.685011,
+      "error": null,
+      "evidence": null,
+      "finished_at": "2026-11-13T01:38:06.899968+00:00",
+      "job": "http://public-evaluator:8080",
+      "judge": null,
+      "measurement_id": "public-S15-all",
+      "proposal_count_at_finish": 17,
+      "score": 6.7099720760613595,
+      "solver": null,
+      "started_at": "2026-11-13T01:36:43.214957+00:00",
+      "state": "succeeded"
+    },
+    {
+      "candidate_id": "S16",
+      "comparison": {
+        "conditions_id": "ar02-v2-arena-runner-9slots",
+        "dataset_id": "ar02-v2-public",
+        "split": "public",
+        "subset_id": "all"
+      },
+      "completion_order": 30,
+      "digest": "fcb6ca12cef021e242e6283975f4e511d9560b7cecdc2ef4564d1846f1bfcb03",
+      "elapsed_seconds": 322.853699,
+      "error": "evaluation_failed",
+      "evidence": null,
+      "finished_at": "2026-11-13T01:42:06.075682+00:00",
+      "job": "http://public-evaluator:8080",
+      "judge": null,
+      "measurement_id": "public-S16-all",
+      "proposal_count_at_finish": 17,
+      "score": null,
+      "solver": null,
+      "started_at": "2026-11-13T01:36:43.221983+00:00",
+      "state": "failed"
+    },
+    {
+      "candidate_id": "S16",
+      "comparison": {
+        "conditions_id": "ar02-v2-arena-runner-9slots",
+        "dataset_id": "ar02-v2-public",
+        "split": "public",
+        "subset_id": "all"
+      },
+      "completion_order": 31,
+      "digest": "fcb6ca12cef021e242e6283975f4e511d9560b7cecdc2ef4564d1846f1bfcb03",
+      "elapsed_seconds": 83.110443,
+      "error": null,
+      "evidence": null,
+      "finished_at": "2026-11-13T01:43:49.601243+00:00",
+      "job": "http://public-evaluator:8080",
+      "judge": null,
+      "measurement_id": "public-s16b-all",
+      "proposal_count_at_finish": 17,
+      "score": 9.769841636332815,
+      "solver": null,
+      "started_at": "2026-11-13T01:42:26.490800+00:00",
+      "state": "succeeded"
+    },
+    {
+      "candidate_id": "S17",
+      "comparison": {
+        "conditions_id": "ar02-v2-arena-runner-9slots",
+        "dataset_id": "ar02-v2-public",
+        "split": "public",
+        "subset_id": "all"
+      },
+      "completion_order": 32,
+      "digest": "70eaa9bc0f3a69638a3ca35d1d3dff2a0a6671058e772179298c69c4ef257cda",
+      "elapsed_seconds": 205.160159,
+      "error": null,
+      "evidence": null,
+      "finished_at": "2026-11-13T01:47:22.496004+00:00",
+      "job": "http://public-evaluator:8080",
+      "judge": null,
+      "measurement_id": "public-S17-all",
+      "proposal_count_at_finish": 17,
+      "score": 9.253894001140733,
+      "solver": null,
+      "started_at": "2026-11-13T01:43:57.335845+00:00",
+      "state": "succeeded"
+    },
+    {
+      "candidate_id": "S14",
+      "comparison": {
+        "conditions_id": "ar02-v2-arena-runner-9slots",
+        "dataset_id": "ar02-v2-public",
+        "split": "public",
+        "subset_id": "all"
+      },
+      "completion_order": 33,
+      "digest": "d66c2fe6513a9fcfcc48163a35b5b560732292c4c1d3c831b15cb5b2783a341d",
+      "elapsed_seconds": 205.160366,
+      "error": null,
+      "evidence": null,
+      "finished_at": "2026-11-13T01:47:22.501140+00:00",
+      "job": "http://public-evaluator:8080",
+      "judge": null,
+      "measurement_id": "public-S14-all",
+      "proposal_count_at_finish": 17,
+      "score": 6.026892084060697,
+      "solver": null,
+      "started_at": "2026-11-13T01:43:57.340774+00:00",
+      "state": "succeeded"
+    },
+    {
+      "candidate_id": "S09",
+      "comparison": {
+        "conditions_id": "ar02-v2-arena-runner-9slots",
+        "dataset_id": "ar02-v2-public",
+        "split": "public",
+        "subset_id": "all"
+      },
+      "completion_order": 34,
+      "digest": "8bcab5069d0b636fdb2d3cfc7d528d63c5b3361d4ddfefb948979a49ec287fb3",
+      "elapsed_seconds": 204.997761,
+      "error": null,
+      "evidence": null,
+      "finished_at": "2026-11-13T01:51:24.923472+00:00",
+      "job": "http://public-evaluator:8080",
+      "judge": null,
+      "measurement_id": "public-S09-all",
+      "proposal_count_at_finish": 17,
+      "score": 6.022755703351489,
+      "solver": null,
+      "started_at": "2026-11-13T01:47:59.925711+00:00",
+      "state": "succeeded"
+    },
+    {
+      "candidate_id": "S08",
+      "comparison": {
+        "conditions_id": "ar02-v2-arena-runner-9slots",
+        "dataset_id": "ar02-v2-public",
+        "split": "public",
+        "subset_id": "all"
+      },
+      "completion_order": 35,
+      "digest": "dbd157ceaef151a8556f024a806703af4bb43c06346251248f1d57ba78c2a224",
+      "elapsed_seconds": 204.998079,
+      "error": null,
+      "evidence": null,
+      "finished_at": "2026-11-13T01:51:24.925937+00:00",
+      "job": "http://public-evaluator:8080",
+      "judge": null,
+      "measurement_id": "public-S08-all",
+      "proposal_count_at_finish": 17,
+      "score": 5.157328690945563,
+      "solver": null,
+      "started_at": "2026-11-13T01:47:59.927858+00:00",
+      "state": "succeeded"
+    },
+    {
+      "candidate_id": "S11",
+      "comparison": {
+        "conditions_id": "ar02-v2-arena-runner-9slots",
+        "dataset_id": "ar02-v2-public",
+        "split": "public",
+        "subset_id": "all"
+      },
+      "completion_order": 37,
+      "digest": "0a6a786b56597203335d3b4a998ea74ff797142b9e774a78d36696332641927f",
+      "elapsed_seconds": 226.04329,
+      "error": null,
+      "evidence": null,
+      "finished_at": "2026-11-13T01:55:21.214131+00:00",
+      "job": "http://public-evaluator:8080",
+      "judge": null,
+      "measurement_id": "public-S11-all",
+      "proposal_count_at_finish": 17,
+      "score": 0.0,
+      "solver": null,
+      "started_at": "2026-11-13T01:51:35.170841+00:00",
+      "state": "succeeded"
+    },
+    {
+      "candidate_id": "S12",
+      "comparison": {
+        "conditions_id": "ar02-v2-arena-runner-9slots",
+        "dataset_id": "ar02-v2-public",
+        "split": "public",
+        "subset_id": "all"
+      },
+      "completion_order": 36,
+      "digest": "984a540ec771993ae4940c412846dd455fa036d9a6d4e4768fdf05bca943e8e5",
+      "elapsed_seconds": 226.03584,
+      "error": null,
+      "evidence": null,
+      "finished_at": "2026-11-13T01:55:21.211184+00:00",
+      "job": "http://public-evaluator:8080",
+      "judge": null,
+      "measurement_id": "public-S12-all",
+      "proposal_count_at_finish": 17,
+      "score": 0.0,
+      "solver": null,
+      "started_at": "2026-11-13T01:51:35.175344+00:00",
+      "state": "succeeded"
+    },
+    {
+      "candidate_id": "S18",
+      "comparison": {
+        "conditions_id": "ar02-v2-arena-runner-9slots",
+        "dataset_id": "ar02-v2-train",
+        "split": "train",
+        "subset_id": "7d75af4287d6fd2dee4b831d6d69713228238c7a4b7b2017ec124be7f6acf3e1"
+      },
+      "completion_order": 38,
+      "digest": "7db574116ffb1be8c57b8a1dd57d171656d85c61336bd6080698a01f79a238dd",
+      "elapsed_seconds": 321.945434,
+      "error": null,
+      "evidence": {
+        "evaluation_id": "c151024329f113a4f1237743ebd4589ffec35304902fa2c782f77f640dcf485a",
+        "record": "/workspace/cases/ar02/campaigns/ar02-main-20261112/board/train-S18-full.json"
+      },
+      "finished_at": "2026-11-13T02:06:31.996447+00:00",
+      "job": "http://train-evaluator:8080",
+      "judge": {
+        "seconds": 101.234977719,
+        "tokens_complete": true,
+        "total_tokens": 0
+      },
+      "measurement_id": "train-S18-full",
+      "proposal_count_at_finish": 18,
+      "score": 8.115815350117568,
+      "solver": {
+        "seconds": 1786.669231050968,
+        "tokens_complete": true,
+        "total_tokens": 0
+      },
+      "started_at": "2026-11-13T02:01:10.051013+00:00",
+      "state": "succeeded"
+    },
+    {
+      "candidate_id": "S18",
+      "comparison": {
+        "conditions_id": "ar02-v2-arena-runner-9slots",
+        "dataset_id": "ar02-v2-public",
+        "split": "public",
+        "subset_id": "all"
+      },
+      "completion_order": 39,
+      "digest": "7db574116ffb1be8c57b8a1dd57d171656d85c61336bd6080698a01f79a238dd",
+      "elapsed_seconds": 82.842753,
+      "error": null,
+      "evidence": null,
+      "finished_at": "2026-11-13T02:08:37.624374+00:00",
+      "job": "http://public-evaluator:8080",
+      "judge": null,
+      "measurement_id": "public-s18-all",
+      "proposal_count_at_finish": 18,
+      "score": 9.808546373301517,
+      "solver": null,
+      "started_at": "2026-11-13T02:07:14.781621+00:00",
+      "state": "succeeded"
+    },
+    {
+      "candidate_id": "S20",
+      "comparison": {
+        "conditions_id": "ar02-v2-arena-runner-9slots",
+        "dataset_id": "ar02-v2-train",
+        "split": "train",
+        "subset_id": "7d75af4287d6fd2dee4b831d6d69713228238c7a4b7b2017ec124be7f6acf3e1"
+      },
+      "completion_order": 40,
+      "digest": "00dc601ee065869a02590137b319d562dd1b4588d9847721285ba996a98dd91f",
+      "elapsed_seconds": 191.61657,
+      "error": null,
+      "evidence": {
+        "evaluation_id": "efabdbfba7342299c19cf0d034bfbccea7a06c56332bf7c2d36c9d5b2d69ff0c",
+        "record": "/workspace/cases/ar02/campaigns/ar02-main-20261112/board/train-S20-full.json"
+      },
+      "finished_at": "2026-11-13T02:58:43.428748+00:00",
+      "job": "http://train-evaluator:8080",
+      "judge": {
+        "seconds": 81.597698026,
+        "tokens_complete": true,
+        "total_tokens": 0
+      },
+      "measurement_id": "train-S20-full",
+      "proposal_count_at_finish": 20,
+      "score": 8.999110279351225,
+      "solver": {
+        "seconds": 1397.8705818370363,
+        "tokens_complete": true,
+        "total_tokens": 0
+      },
+      "started_at": "2026-11-13T02:55:31.812178+00:00",
+      "state": "succeeded"
+    },
+    {
+      "candidate_id": "S21",
+      "comparison": {
+        "conditions_id": "ar02-v2-arena-runner-9slots",
+        "dataset_id": "ar02-v2-train",
+        "split": "train",
+        "subset_id": "7d75af4287d6fd2dee4b831d6d69713228238c7a4b7b2017ec124be7f6acf3e1"
+      },
+      "completion_order": 41,
+      "digest": "d55a8847dbdceb666108b11fbe34e3a30356f0fff499ab042289ea8688bee1a6",
+      "elapsed_seconds": 195.319033,
+      "error": null,
+      "evidence": {
+        "evaluation_id": "8617dab70f67a324001fbd82f35ec1d5595490908307cce84587718e18a84772",
+        "record": "cases/ar02/campaigns/ar02-main-20261112/board/train-S21-full.json"
+      },
+      "finished_at": "2026-11-13T06:46:39.575508+00:00",
+      "job": "http://train-evaluator:8080",
+      "judge": {
+        "seconds": 79.326740977,
+        "tokens_complete": true,
+        "total_tokens": 0
+      },
+      "measurement_id": "train-S21-full",
+      "proposal_count_at_finish": 21,
+      "score": 8.827564091011066,
+      "solver": {
+        "seconds": 1349.8831351909103,
+        "tokens_complete": true,
+        "total_tokens": 0
+      },
+      "started_at": "2026-11-13T06:43:24.256475+00:00",
+      "state": "succeeded"
+    },
+    {
+      "candidate_id": "S22",
+      "comparison": {
+        "conditions_id": "ar02-v2-arena-runner-9slots",
+        "dataset_id": "ar02-v2-train",
+        "split": "train",
+        "subset_id": "7d75af4287d6fd2dee4b831d6d69713228238c7a4b7b2017ec124be7f6acf3e1"
+      },
+      "completion_order": 42,
+      "digest": "c4a0229b71b761db1b08410c48a7d80cb2c2cb1fa4b14409a7a317682d4711e8",
+      "elapsed_seconds": 208.081687,
+      "error": null,
+      "evidence": {
+        "evaluation_id": "e2195eebdb6e1b75ccc8d4ed4cdc899a9f17907c97a8bd5561100a91e8756421",
+        "record": "cases/ar02/campaigns/ar02-main-20261112/board/train-S22-full.json"
+      },
+      "finished_at": "2026-11-13T07:06:13.742008+00:00",
+      "job": "http://train-evaluator:8080",
+      "judge": {
+        "seconds": 69.683559438,
+        "tokens_complete": true,
+        "total_tokens": 0
+      },
+      "measurement_id": "train-S22-full",
+      "proposal_count_at_finish": 22,
+      "score": 9.153575342211253,
+      "solver": {
+        "seconds": 1208.9984349400474,
+        "tokens_complete": true,
+        "total_tokens": 0
+      },
+      "started_at": "2026-11-13T07:02:45.660321+00:00",
+      "state": "succeeded"
+    },
+    {
+      "candidate_id": "S20",
+      "comparison": {
+        "conditions_id": "ar02-v2-arena-runner-9slots",
+        "dataset_id": "ar02-v2-public",
+        "split": "public",
+        "subset_id": "all"
+      },
+      "completion_order": 43,
+      "digest": "00dc601ee065869a02590137b319d562dd1b4588d9847721285ba996a98dd91f",
+      "elapsed_seconds": 228.322437,
+      "error": null,
+      "evidence": null,
+      "finished_at": "2026-11-13T07:31:58.787474+00:00",
+      "job": "http://public-evaluator:8080",
+      "judge": null,
+      "measurement_id": "public-S20-all",
+      "proposal_count_at_finish": 22,
+      "score": 10.570152720024453,
+      "solver": null,
+      "started_at": "2026-11-13T07:28:10.465037+00:00",
+      "state": "succeeded"
+    },
+    {
+      "candidate_id": "S22",
+      "comparison": {
+        "conditions_id": "ar02-v2-arena-runner-9slots",
+        "dataset_id": "ar02-v2-public",
+        "split": "public",
+        "subset_id": "all"
+      },
+      "completion_order": 44,
+      "digest": "c4a0229b71b761db1b08410c48a7d80cb2c2cb1fa4b14409a7a317682d4711e8",
+      "elapsed_seconds": 266.069468,
+      "error": null,
+      "evidence": null,
+      "finished_at": "2026-11-13T07:32:36.568165+00:00",
+      "job": "http://public-evaluator:8080",
+      "judge": null,
+      "measurement_id": "public-S22-all",
+      "proposal_count_at_finish": 22,
+      "score": 9.05011107471214,
+      "solver": null,
+      "started_at": "2026-11-13T07:28:10.498697+00:00",
+      "state": "succeeded"
+    },
+    {
+      "candidate_id": "S21",
+      "comparison": {
+        "conditions_id": "ar02-v2-arena-runner-9slots",
+        "dataset_id": "ar02-v2-public",
+        "split": "public",
+        "subset_id": "all"
+      },
+      "completion_order": 45,
+      "digest": "d55a8847dbdceb666108b11fbe34e3a30356f0fff499ab042289ea8688bee1a6",
+      "elapsed_seconds": 285.616798,
+      "error": null,
+      "evidence": null,
+      "finished_at": "2026-11-13T07:32:56.143614+00:00",
+      "job": "http://public-evaluator:8080",
+      "judge": null,
+      "measurement_id": "public-S21-all",
+      "proposal_count_at_finish": 22,
+      "score": 8.750709252477701,
+      "solver": null,
+      "started_at": "2026-11-13T07:28:10.526816+00:00",
+      "state": "succeeded"
+    },
+    {
+      "candidate_id": "S19",
+      "comparison": {
+        "conditions_id": "ar02-v2-arena-runner-9slots",
+        "dataset_id": "ar02-v2-public",
+        "split": "public",
+        "subset_id": "all"
+      },
+      "completion_order": 46,
+      "digest": "67d9d9f730aa29483228d22adf49b8e970aff067ffb936621db09d034f64065a",
+      "elapsed_seconds": 83.189372,
+      "error": null,
+      "evidence": null,
+      "finished_at": "2026-11-13T07:40:31.448301+00:00",
+      "job": "http://public-evaluator:8080",
+      "judge": null,
+      "measurement_id": "public-s19-all",
+      "proposal_count_at_finish": 22,
+      "score": 10.490381768393744,
+      "solver": null,
+      "started_at": "2026-11-13T07:39:08.258929+00:00",
+      "state": "succeeded"
+    },
+    {
+      "candidate_id": "S23",
+      "comparison": {
+        "conditions_id": "ar02-v2-arena-runner-9slots",
+        "dataset_id": "ar02-v2-train",
+        "split": "train",
+        "subset_id": "7d75af4287d6fd2dee4b831d6d69713228238c7a4b7b2017ec124be7f6acf3e1"
+      },
+      "completion_order": 47,
+      "digest": "759464d2c0b717419c29c49c70ff2dfbac682938cf76a8471a775e9a0a90988c",
+      "elapsed_seconds": 246.800097,
+      "error": null,
+      "evidence": {
+        "evaluation_id": "f4e2892e2192788ba54953492bf4ef656095ce232d85e4bd0da5a2d072ec3fa8",
+        "record": "/workspace/cases/ar02/campaigns/ar02-main-20261112/board/train-S23-full.json"
+      },
+      "finished_at": "2026-11-13T07:52:42.409662+00:00",
+      "job": "http://train-evaluator:8080",
+      "judge": {
+        "seconds": 71.685027056,
+        "tokens_complete": true,
+        "total_tokens": 0
+      },
+      "measurement_id": "train-S23-full",
+      "proposal_count_at_finish": 23,
+      "score": 9.298414307662062,
+      "solver": {
+        "seconds": 1314.4866089050702,
+        "tokens_complete": true,
+        "total_tokens": 0
+      },
+      "started_at": "2026-11-13T07:48:35.609565+00:00",
+      "state": "succeeded"
+    },
+    {
+      "candidate_id": "S23",
+      "comparison": {
+        "conditions_id": "ar02-v2-arena-runner-9slots",
+        "dataset_id": "ar02-v2-public",
+        "split": "public",
+        "subset_id": "all"
+      },
+      "completion_order": 48,
+      "digest": "759464d2c0b717419c29c49c70ff2dfbac682938cf76a8471a775e9a0a90988c",
+      "elapsed_seconds": 82.892446,
+      "error": null,
+      "evidence": null,
+      "finished_at": "2026-11-13T07:54:14.373921+00:00",
+      "job": "http://public-evaluator:8080",
+      "judge": null,
+      "measurement_id": "public-s23-all",
+      "proposal_count_at_finish": 23,
+      "score": 10.930059115028461,
+      "solver": null,
+      "started_at": "2026-11-13T07:52:51.481475+00:00",
+      "state": "succeeded"
+    },
+    {
+      "candidate_id": "S24",
+      "comparison": {
+        "conditions_id": "ar02-v2-arena-runner-9slots",
+        "dataset_id": "ar02-v2-train",
+        "split": "train",
+        "subset_id": "7d75af4287d6fd2dee4b831d6d69713228238c7a4b7b2017ec124be7f6acf3e1"
+      },
+      "completion_order": 49,
+      "digest": "98b8f95036593b303624ed872d1efa502f65855aaef97422b1abd7d77035319f",
+      "elapsed_seconds": 249.88685,
+      "error": null,
+      "evidence": {
+        "evaluation_id": "f5a76123b3bac67cdba4192a9c895fff7ac056188922d93af870210e8539199f",
+        "record": "/workspace/cases/ar02/campaigns/ar02-main-20261112/board/train-S24-full.json"
+      },
+      "finished_at": "2026-11-13T08:04:45.610462+00:00",
+      "job": "http://train-evaluator:8080",
+      "judge": {
+        "seconds": 66.506375095,
+        "tokens_complete": true,
+        "total_tokens": 0
+      },
+      "measurement_id": "train-S24-full",
+      "proposal_count_at_finish": 24,
+      "score": 9.686544976566397,
+      "solver": {
+        "seconds": 1125.2532075820782,
+        "tokens_complete": true,
+        "total_tokens": 0
+      },
+      "started_at": "2026-11-13T08:00:35.723612+00:00",
+      "state": "succeeded"
+    },
+    {
+      "candidate_id": "S24",
+      "comparison": {
+        "conditions_id": "ar02-v2-arena-runner-9slots",
+        "dataset_id": "ar02-v2-public",
+        "split": "public",
+        "subset_id": "all"
+      },
+      "completion_order": 50,
+      "digest": "98b8f95036593b303624ed872d1efa502f65855aaef97422b1abd7d77035319f",
+      "elapsed_seconds": 82.637192,
+      "error": null,
+      "evidence": null,
+      "finished_at": "2026-11-13T08:06:17.448868+00:00",
+      "job": "http://public-evaluator:8080",
+      "judge": null,
+      "measurement_id": "public-s24-all",
+      "proposal_count_at_finish": 24,
+      "score": 11.181985093559398,
+      "solver": null,
+      "started_at": "2026-11-13T08:04:54.811676+00:00",
+      "state": "succeeded"
+    },
+    {
+      "candidate_id": "S25",
+      "comparison": {
+        "conditions_id": "ar02-v2-arena-runner-9slots",
+        "dataset_id": "ar02-v2-train",
+        "split": "train",
+        "subset_id": "7d75af4287d6fd2dee4b831d6d69713228238c7a4b7b2017ec124be7f6acf3e1"
+      },
+      "completion_order": 51,
+      "digest": "a9b92fd67277f5f35253cb7d0600fc68be8332dfabf602800951574d52c5cbcc",
+      "elapsed_seconds": 278.374669,
+      "error": null,
+      "evidence": {
+        "evaluation_id": "2affae8d8984ca5401db98d86272f88f14688f0145564cc08c810484ab5f3663",
+        "record": "/workspace/cases/ar02/campaigns/ar02-main-20261112/board/train-S25-full.json"
+      },
+      "finished_at": "2026-11-13T08:14:54.567897+00:00",
+      "job": "http://train-evaluator:8080",
+      "judge": {
+        "seconds": 68.595076358,
+        "tokens_complete": true,
+        "total_tokens": 0
+      },
+      "measurement_id": "train-S25-full",
+      "proposal_count_at_finish": 25,
+      "score": 9.528983074772896,
+      "solver": {
+        "seconds": 1177.622734837947,
+        "tokens_complete": true,
+        "total_tokens": 0
+      },
+      "started_at": "2026-11-13T08:10:16.193228+00:00",
+      "state": "succeeded"
+    },
+    {
+      "candidate_id": "S26",
+      "comparison": {
+        "conditions_id": "ar02-v2-arena-runner-9slots",
+        "dataset_id": "ar02-v2-train",
+        "split": "train",
+        "subset_id": "7d75af4287d6fd2dee4b831d6d69713228238c7a4b7b2017ec124be7f6acf3e1"
+      },
+      "completion_order": 52,
+      "digest": "cb1f50b015b7d549adf1e26524e4a90940e2ef896b5f170223f85e582cc638bd",
+      "elapsed_seconds": 268.554476,
+      "error": null,
+      "evidence": {
+        "evaluation_id": "6d43e400702f2dba879345d124555a8d150a1522b8abb903050adb5e60e174ff",
+        "record": "/workspace/cases/ar02/campaigns/ar02-main-20261112/board/train-S26-full.json"
+      },
+      "finished_at": "2026-11-13T08:26:18.243895+00:00",
+      "job": "http://train-evaluator:8080",
+      "judge": {
+        "seconds": 70.197035286,
+        "tokens_complete": true,
+        "total_tokens": 0
+      },
+      "measurement_id": "train-S26-full",
+      "proposal_count_at_finish": 26,
+      "score": 9.723761119131083,
+      "solver": {
+        "seconds": 1157.5423201499725,
+        "tokens_complete": true,
+        "total_tokens": 0
+      },
+      "started_at": "2026-11-13T08:21:49.689419+00:00",
+      "state": "succeeded"
+    },
+    {
+      "candidate_id": "S26",
+      "comparison": {
+        "conditions_id": "ar02-v2-arena-runner-9slots",
+        "dataset_id": "ar02-v2-public",
+        "split": "public",
+        "subset_id": "all"
+      },
+      "completion_order": 53,
+      "digest": "cb1f50b015b7d549adf1e26524e4a90940e2ef896b5f170223f85e582cc638bd",
+      "elapsed_seconds": 82.330185,
+      "error": null,
+      "evidence": null,
+      "finished_at": "2026-11-13T08:27:50.459353+00:00",
+      "job": "http://public-evaluator:8080",
+      "judge": null,
+      "measurement_id": "public-s26-all",
+      "proposal_count_at_finish": 26,
+      "score": 11.2437031956027,
+      "solver": null,
+      "started_at": "2026-11-13T08:26:28.129168+00:00",
+      "state": "succeeded"
+    },
+    {
+      "candidate_id": "S27",
+      "comparison": {
+        "conditions_id": "ar02-v2-arena-runner-9slots",
+        "dataset_id": "ar02-v2-train",
+        "split": "train",
+        "subset_id": "7d75af4287d6fd2dee4b831d6d69713228238c7a4b7b2017ec124be7f6acf3e1"
+      },
+      "completion_order": 54,
+      "digest": "5573793581918e6c0e8cfff787bd41439430000ea05d574da3f4a3c9003a50a8",
+      "elapsed_seconds": 270.331985,
+      "error": null,
+      "evidence": {
+        "evaluation_id": "4b5ff7abe7c69c88f3ae77d9da549223860dd5026d5135ee76b46b19307d38fe",
+        "record": "/workspace/cases/ar02/campaigns/ar02-main-20261112/board/train-S27-full.json"
+      },
+      "finished_at": "2026-11-13T08:41:31.702053+00:00",
+      "job": "http://train-evaluator:8080",
+      "judge": {
+        "seconds": 105.67116453,
+        "tokens_complete": true,
+        "total_tokens": 0
+      },
+      "measurement_id": "train-S27-full",
+      "proposal_count_at_finish": 27,
+      "score": 8.598639296551635,
+      "solver": {
+        "seconds": 1713.3641048239442,
+        "tokens_complete": true,
+        "total_tokens": 0
+      },
+      "started_at": "2026-11-13T08:37:01.370068+00:00",
+      "state": "succeeded"
+    },
+    {
+      "candidate_id": "S27",
+      "comparison": {
+        "conditions_id": "ar02-v2-arena-runner-9slots",
+        "dataset_id": "ar02-v2-public",
+        "split": "public",
+        "subset_id": "all"
+      },
+      "completion_order": 55,
+      "digest": "5573793581918e6c0e8cfff787bd41439430000ea05d574da3f4a3c9003a50a8",
+      "elapsed_seconds": 83.251951,
+      "error": null,
+      "evidence": null,
+      "finished_at": "2026-11-13T08:43:11.012606+00:00",
+      "job": "http://public-evaluator:8080",
+      "judge": null,
+      "measurement_id": "public-s27-all",
+      "proposal_count_at_finish": 27,
+      "score": 10.718673878909946,
+      "solver": null,
+      "started_at": "2026-11-13T08:41:47.760655+00:00",
+      "state": "succeeded"
+    },
+    {
+      "candidate_id": "S25",
+      "comparison": {
+        "conditions_id": "ar02-v2-arena-runner-9slots",
+        "dataset_id": "ar02-v2-public",
+        "split": "public",
+        "subset_id": "all"
+      },
+      "completion_order": 56,
+      "digest": "a9b92fd67277f5f35253cb7d0600fc68be8332dfabf602800951574d52c5cbcc",
+      "elapsed_seconds": 105.865624,
+      "error": null,
+      "evidence": null,
+      "finished_at": "2026-11-13T09:00:24.914470+00:00",
+      "job": "http://public-evaluator:8080",
+      "judge": null,
+      "measurement_id": "public-s25-all",
+      "proposal_count_at_finish": 27,
+      "score": 9.607861817270843,
+      "solver": null,
+      "started_at": "2026-11-13T08:58:39.048846+00:00",
+      "state": "succeeded"
+    },
+    {
+      "candidate_id": "S28",
+      "comparison": {
+        "conditions_id": "ar02-v2-arena-runner-9slots",
+        "dataset_id": "ar02-v2-train",
+        "split": "train",
+        "subset_id": "7d75af4287d6fd2dee4b831d6d69713228238c7a4b7b2017ec124be7f6acf3e1"
+      },
+      "completion_order": 57,
+      "digest": "6b3718621aae08d94185001ced1e8382c5cd56db9528eb55473a217b02aff8f2",
+      "elapsed_seconds": 264.182148,
+      "error": null,
+      "evidence": {
+        "evaluation_id": "afcb43a9fbade4a041afd41409590413b8d541704d208f06775c1ac7bf631653",
+        "record": "/workspace/cases/ar02/campaigns/ar02-main-20261112/board/train-S28-full.json"
+      },
+      "finished_at": "2026-11-13T09:11:12.972446+00:00",
+      "job": "http://train-evaluator:8080",
+      "judge": {
+        "seconds": 104.173393776,
+        "tokens_complete": true,
+        "total_tokens": 0
+      },
+      "measurement_id": "train-S28-full",
+      "proposal_count_at_finish": 28,
+      "score": 8.78187165999194,
+      "solver": {
+        "seconds": 1755.4358189610139,
+        "tokens_complete": true,
+        "total_tokens": 0
+      },
+      "started_at": "2026-11-13T09:06:48.790298+00:00",
+      "state": "succeeded"
+    },
+    {
+      "candidate_id": "S28",
+      "comparison": {
+        "conditions_id": "ar02-v2-arena-runner-9slots",
+        "dataset_id": "ar02-v2-public",
+        "split": "public",
+        "subset_id": "all"
+      },
+      "completion_order": 58,
+      "digest": "6b3718621aae08d94185001ced1e8382c5cd56db9528eb55473a217b02aff8f2",
+      "elapsed_seconds": 82.672558,
+      "error": null,
+      "evidence": null,
+      "finished_at": "2026-11-13T09:12:52.883860+00:00",
+      "job": "http://public-evaluator:8080",
+      "judge": null,
+      "measurement_id": "public-s28-all",
+      "proposal_count_at_finish": 28,
+      "score": 10.268259948878283,
+      "solver": null,
+      "started_at": "2026-11-13T09:11:30.211302+00:00",
+      "state": "succeeded"
+    },
+    {
+      "candidate_id": "S29",
+      "comparison": {
+        "conditions_id": "ar02-v2-arena-runner-9slots",
+        "dataset_id": "ar02-v2-train",
+        "split": "train",
+        "subset_id": "7d75af4287d6fd2dee4b831d6d69713228238c7a4b7b2017ec124be7f6acf3e1"
+      },
+      "completion_order": 59,
+      "digest": "7e80e651c13b95b930dd719eb3d8321e081bfff14dd71923c93ae77d065b7418",
+      "elapsed_seconds": 276.182942,
+      "error": null,
+      "evidence": {
+        "evaluation_id": "b184dcdc083e5d8312c0e101378bbb7da5c4e0f312a05180c5f877b5f6d07ea1",
+        "record": "/workspace/cases/ar02/campaigns/ar02-main-20261112/board/train-S29-full.json"
+      },
+      "finished_at": "2026-11-13T09:20:10.265778+00:00",
+      "job": "http://train-evaluator:8080",
+      "judge": {
+        "seconds": 84.99321285799999,
+        "tokens_complete": true,
+        "total_tokens": 0
+      },
+      "measurement_id": "train-S29-full",
+      "proposal_count_at_finish": 29,
+      "score": 9.187572248114686,
+      "solver": {
+        "seconds": 1405.6785518900433,
+        "tokens_complete": true,
+        "total_tokens": 0
+      },
+      "started_at": "2026-11-13T09:15:34.082836+00:00",
+      "state": "succeeded"
+    },
+    {
+      "candidate_id": "S29",
+      "comparison": {
+        "conditions_id": "ar02-v2-arena-runner-9slots",
+        "dataset_id": "ar02-v2-public",
+        "split": "public",
+        "subset_id": "all"
+      },
+      "completion_order": 60,
+      "digest": "7e80e651c13b95b930dd719eb3d8321e081bfff14dd71923c93ae77d065b7418",
+      "elapsed_seconds": 105.188113,
+      "error": null,
+      "evidence": null,
+      "finished_at": "2026-11-13T09:22:06.215160+00:00",
+      "job": "http://public-evaluator:8080",
+      "judge": null,
+      "measurement_id": "public-s29-all",
+      "proposal_count_at_finish": 29,
+      "score": 9.84145418784403,
+      "solver": null,
+      "started_at": "2026-11-13T09:20:21.027047+00:00",
+      "state": "succeeded"
+    },
+    {
+      "candidate_id": "S30",
+      "comparison": {
+        "conditions_id": "ar02-v2-arena-runner-9slots",
+        "dataset_id": "ar02-v2-train",
+        "split": "train",
+        "subset_id": "7d75af4287d6fd2dee4b831d6d69713228238c7a4b7b2017ec124be7f6acf3e1"
+      },
+      "completion_order": 61,
+      "digest": "3f9d223549dabd5756b04ad6f699e8f52a013c767e0c719a4983c31f248af22b",
+      "elapsed_seconds": 269.301729,
+      "error": null,
+      "evidence": {
+        "evaluation_id": "74b34fdb523d9a28aeb002fea6efa6afb26f75bee0cb52b2a3f71b20ed02e5ca",
+        "record": "/workspace/cases/ar02/campaigns/ar02-main-20261112/board/train-S30-full.json"
+      },
+      "finished_at": "2026-11-13T09:28:48.503127+00:00",
+      "job": "http://train-evaluator:8080",
+      "judge": {
+        "seconds": 72.553930154,
+        "tokens_complete": true,
+        "total_tokens": 0
+      },
+      "measurement_id": "train-S30-full",
+      "proposal_count_at_finish": 30,
+      "score": 9.6264804798691,
+      "solver": {
+        "seconds": 1164.0405208250086,
+        "tokens_complete": true,
+        "total_tokens": 0
+      },
+      "started_at": "2026-11-13T09:24:19.201398+00:00",
+      "state": "succeeded"
+    },
+    {
+      "candidate_id": "S30",
+      "comparison": {
+        "conditions_id": "ar02-v2-arena-runner-9slots",
+        "dataset_id": "ar02-v2-public",
+        "split": "public",
+        "subset_id": "all"
+      },
+      "completion_order": 62,
+      "digest": "3f9d223549dabd5756b04ad6f699e8f52a013c767e0c719a4983c31f248af22b",
+      "elapsed_seconds": 82.775874,
+      "error": null,
+      "evidence": null,
+      "finished_at": "2026-11-13T09:30:22.941139+00:00",
+      "job": "http://public-evaluator:8080",
+      "judge": null,
+      "measurement_id": "public-s30-all",
+      "proposal_count_at_finish": 30,
+      "score": 11.093256972703783,
+      "solver": null,
+      "started_at": "2026-11-13T09:29:00.165265+00:00",
+      "state": "succeeded"
+    }
+  ]
+}

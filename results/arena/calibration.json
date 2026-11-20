@@ -1,0 +1,83 @@
+{
+ "ref-train-S01": {
+  "status": "FINISHED",
+  "score_vs_reference_file": 0.9686654143275473,
+  "examples": 384,
+  "wall_seconds": 251.969624922,
+  "solver_seconds": 2076.053072458998,
+  "dataset_id": "ar02-v2-train-reference",
+  "conditions_id": "ar02-v2-arena-runner-9slots",
+  "candidate_digest": "c8520b087127d9d39164d5ef1253c9056511789ef463bcc3a0b79e5be25822ed"
+ },
+ "ref-train-S02": {
+  "status": "FINISHED",
+  "score_vs_reference_file": 0.9694773994298264,
+  "examples": 384,
+  "wall_seconds": 254.496331882,
+  "solver_seconds": 2095.496571964999,
+  "dataset_id": "ar02-v2-train-reference",
+  "conditions_id": "ar02-v2-arena-runner-9slots",
+  "candidate_digest": "17e3b2f5421b3315901bd3f0ac2953a76764546b7e20be93de8ab5a1af41ba44"
+ },
+ "ref-public-S01": {
+  "status": "FINISHED",
+  "score_vs_reference_file": 0.979071159140822,
+  "examples": 192,
+  "wall_seconds": 111.386781802,
+  "solver_seconds": 908.2884993299999,
+  "dataset_id": "ar02-v2-public-reference",
+  "conditions_id": "ar02-v2-arena-runner-9slots",
+  "candidate_digest": "c8520b087127d9d39164d5ef1253c9056511789ef463bcc3a0b79e5be25822ed"
+ },
+ "ref-public-S02": {
+  "status": "FINISHED",
+  "score_vs_reference_file": 0.9738077553394149,
+  "examples": 192,
+  "wall_seconds": 126.335045128,
+  "solver_seconds": 1039.6367322619994,
+  "dataset_id": "ar02-v2-public-reference",
+  "conditions_id": "ar02-v2-arena-runner-9slots",
+  "candidate_digest": "17e3b2f5421b3315901bd3f0ac2953a76764546b7e20be93de8ab5a1af41ba44"
+ },
+ "ref-private-S01": {
+  "status": "FINISHED",
+  "score_vs_reference_file": 0.9658437270279827,
+  "examples": 288,
+  "wall_seconds": 215.612641377,
+  "solver_seconds": 1770.5362241770008,
+  "dataset_id": "ar02-v2-private-reference",
+  "conditions_id": "ar02-v2-arena-runner-9slots",
+  "candidate_digest": "c8520b087127d9d39164d5ef1253c9056511789ef463bcc3a0b79e5be25822ed"
+ },
+ "ref-private-S02": {
+  "status": "FINISHED",
+  "score_vs_reference_file": 0.9672534775078873,
+  "examples": 288,
+  "wall_seconds": 214.509543294,
+  "solver_seconds": 1775.3851147180008,
+  "dataset_id": "ar02-v2-private-reference",
+  "conditions_id": "ar02-v2-arena-runner-9slots",
+  "candidate_digest": "17e3b2f5421b3315901bd3f0ac2953a76764546b7e20be93de8ab5a1af41ba44"
+ },
+ "classic-train": {
+  "status": "FINISHED",
+  "score_vs_reference_file": 1.737807081576684,
+  "examples": 384,
+  "wall_seconds": 229.504573786,
+  "solver_seconds": 1865.0683538739904,
+  "dataset_id": "ar02-v2-train-reference",
+  "conditions_id": "ar02-v2-arena-runner-9slots",
+  "candidate_digest": "f967e5d6fa04999ed3ac0524b35452b102b5a3d4cf444d2e53bb615a43447566"
+ },
+ "classic-public": {
+  "status": "FINISHED",
+  "score_vs_reference_file": 1.7376914391968343,
+  "examples": 192,
+  "wall_seconds": 129.295810838,
+  "solver_seconds": 1052.2949842830017,
+  "dataset_id": "ar02-v2-public-reference",
+  "conditions_id": "ar02-v2-arena-runner-9slots",
+  "candidate_digest": "f967e5d6fa04999ed3ac0524b35452b102b5a3d4cf444d2e53bb615a43447566"
+ },
+ "_note": "ref-* это прогоны baseline для пересчета эталонов, score дан относительно старых хостовых эталонов. classic-* это классический протокол относительно новых эталонов в условиях кампании, операторский замер вне поиска"
+}

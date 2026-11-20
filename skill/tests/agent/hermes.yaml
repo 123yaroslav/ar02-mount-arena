@@ -1,0 +1,24 @@
+model:
+  default: deepseek/deepseek-v4.1-flash-1017
+  provider: openrouter
+  api_mode: chat_completions
+  streaming: false
+agent:
+  max_turns: 40
+  api_max_retries: 2
+  reasoning_effort: max
+# те же провайдеры, что в кампании, без обучения на данных запросов
+provider_routing:
+  only: [deepinfra/fp8, novita/fp8, gmicloud/fp8]
+  data_collection: deny
+memory:
+  memory_enabled: false
+  user_profile_enabled: false
+terminal:
+  backend: local
+  cwd: /root
+approvals:
+  mode: "off"
+display:
+  tool_progress: off
+  show_reasoning: false

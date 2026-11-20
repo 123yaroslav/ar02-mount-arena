@@ -12,14 +12,24 @@ LLM-агент работает в удаленной песочнице, а п�
 
 | | Train | Public | Private |
 |---|---|---|---|
-| Baseline, один запрос на операцию | 1,00 | 1,00 | будет на ЧП3 |
-| Классический протокол, кэш с уведомлениями, READDIRPLUS, файл целиком | 1,74 | 1,76 | будет на ЧП3 |
+| Baseline, один запрос на операцию | 1,01 | 1,00 | около 1,00 |
+| Классический протокол, кэш с уведомлениями, READDIRPLUS, файл целиком | 1,74 | 1,74 | 1,86 |
 | Кандидаты r1 проверочной кампании на Opus | 0, одно нарушение | 2,2-2,4 | не допущены |
-| Выращенное решение | основная кампания после ЧП1 | | будет на ЧП3 |
+| S24, победитель основной кампании | 9,69 | 11,18 | 9,87 |
+| S26, второй победитель | 9,72 | 11,24 | 9,34 |
+| S25, победитель второй кампании | 6,23 | 7,04 | 6,87 |
+
+Baseline, классический протокол и решения основной кампании мерил оценщик арены в условиях кампании, кандидатов r1 мерил я до арены. Разница S24 и S26 на private почти вся в процессорном шуме на сценарии walk, разбор в [evolution.md](docs/evolution.md#переобучение-и-шум).
 
 Цифры для симулятора v2 при 9 параллельных прогонах на одной машине. При тех же условиях повтор меняет итог на 0,1-0,8%. Смена параллельности сдвигает тяжелых по CPU кандидатов до 10%, поэтому условия замера зафиксированы, а для r1, чьи первые замеры шли при разной загрузке, дан диапазон ([ADR-0009](docs/adr/0009-cpu-time.md)). Версию v2 я сделал после проверочной кампании на Opus. Ее лучшие кандидаты опирались на детерминированную сеть и общие часы клиента и сервера, а генератор текста повторял строки чаще настоящего кода, подробности в [evolution.md](docs/evolution.md), [ADR-0007](docs/adr/0007-jitter-and-clocks.md) и [ADR-0008](docs/adr/0008-text-realism.md).
 
-Основная кампания еще не запускалась. Лимит предложенных решений в ней 30, условия в [campaign.md](case/campaign/campaign.md).
+Основная кампания прошла на арене 12-13.11.2026, 30 решений за 15 часов, около 3,2 $ на модель. AUC по public 236,32, кривая и родословная в [results/main](results/main). Условия, подготовка, доска исследователя и снимки финалистов в [case/campaigns/ar02-main-20261112](case/campaigns/ar02-main-20261112), установка описана в [ADR-0011](docs/adr/0011-arena-deployment.md).
+
+После кампании я разобрал S24 и проверил его вне симулятора ([solution.md](docs/solution.md)). Абляция показала, что балл держат снимок дерева, пачки с предвыборкой и сжатие. На Linux с настоящим FUSE и задержкой через `tc netem` чтение подтвердилось, find быстрее baseline в 49-2500 раз, grep в 7-37 раз. Запись через FUSE у S24 не ускоряется вовсе. Арена пропустила отложенную запись, исследователь счел ее невозможной. Мой вариант S24 с ней дает на train около 11,4 и пишет через FUSE в 17-26 раз быстрее S24. На private он не мерился. Решение упаковано в навык [skill/](skill) с командами serve, mount и bench. Агент Hermes на DeepSeek V4.1 Flash решил с навыком обе тестовые задачи за 0,005 $. Трасса его операций через монтирование показала, что настоящий агент почти только спрашивает о файлах, 97% из 68 899 операций. Проигранная в симуляторе при RTT 80 мс, она дает S24 в 883 раза быстрее baseline и в 3,8 раза быстрее классического протокола. В навык добавлено переподключение после обрыва связи, в симуляторе обрывов нет. Проверка полным обрывом на Linux показала, что клиент 18 с отдавал из буфера уже измененный файл, пока TCP не заметил обрыв. Аренда свежести через ping и pong убрала это. Еще в навыке есть предел памяти на прочитанные файлы.
+
+Вторая кампания `ar02-repeat-20261118` прошла 18-19.11.2026 в тех же условиях, это контроль разброса между запусками. 30 решений за 10,5 часа, 5,15 $. AUC по public 126,70, лучший public 7,04, private победителя S25 6,87. Арена снова нашла снимок дерева с уведомлениями и сжатие, но не крупные пачки чтений. Зато она сама нашла отложенную запись, которую первая кампания пропустила. Разбор в [evolution.md](docs/evolution.md#вторая-кампания), выгрузки в [results/repeat](results/repeat), кампания в [case/campaigns/ar02-repeat-20261118](case/campaigns/ar02-repeat-20261118).
+
+Третья кампания `ar02-shift-20261119` это бонус B-5.3. Она стартует от классического протокола и ищет на новом train с другим сидом, public, private и метрика прежние. Кампания идет с 19.11.2026, условия в [evolution.md](docs/evolution.md#третья-кампания).
 
 ## Как это устроено
 
@@ -28,14 +38,19 @@ mountsim/           замороженный симулятор: сеть, па�
 case/               кейс арены: задача, данные, метрика, кампания, стартовый кандидат
 case/ways/baseline  стартовый кандидат: solve.py (фиксирован) и protocol/client.py, protocol/server.py
 case/ways/classic   классический протокол для сравнения, в эволюции не участвует
+case/ways/s24-writeback  S24 с отложенной записью, моя модификация после кампании
 docs/domain.md      обзор домена и классических подходов
 docs/arena.md       как устроена арена и чем моя установка от нее отличается
 docs/adr/           решения по методологии, метрике, данным и изоляции
 docs/evolution.md   разбор эволюции
+docs/solution.md    устройство S24, абляция, проверка на Linux, что арена не нашла
 docs/talk.md        план рассказа
 results/            результаты оценок, журнал проверочной кампании, проверки (шум, абляция, контейнер)
 scripts/            сбор статистики репозиториев, оценка кандидата, проверка области изменений
-skill/              итоговый навык (к ЧП3)
+skill/              навык workdir-mount: CLI serve, mount и bench, тесты, проверка агентом
+scripts/linux_check проверка навыка на Linux с FUSE и tc netem в Docker
+results/skill       проверка навыка агентом Hermes, трасса операций агента и ее проигрыш в симуляторе
+results/repeat      вторая кампания, выгрузка журнала, кривые, private и сравнение с первой
 ```
 
 Один экземпляр это дерево файлов, сценарий агента и профиль сети. Деревья генерируются по распределениям, снятым с 64 открытых репозиториев GitHub на 8 языках. Сценариев шесть. Это обход дерева, grep, чтение групп соседних файлов, большой файл, серия записей и смешанная сессия с паузами LLM и правками пользователя. Профилей восемь, это RTT 1, 20, 80 и 200 мс при потерях 0 и 1%.
@@ -56,6 +71,17 @@ uv run python scripts/plot_results.py --out results/figures/speedup_by_kind.png 
 uv run python scripts/plot_validation.py results/validation-opus/journal.jsonl --out results/figures/validation_v1_v2.png
 uv run python scripts/plot_ablation.py results/checks/ablation.jsonl --out results/figures/ablation_r1c1.png
 uv run python scripts/check_candidate.py case/ways/<кандидат>
+uv run python scripts/ablation_s24.py --out results/checks/ablation-s24.json                 # абляция S24 на train
+scripts/linux_check/run.sh results/linux/check-t03.jsonl t03 "s24 s24wb baseline" "1 20 80 200"   # нужен Docker
+RATE=5mbit LOSS=1 scripts/linux_check/run.sh results/linux/check-t03-slow-lease.jsonl t03 "s24 s24wb" "100"   # медленный канал
+scripts/linux_check/outage.sh results/linux/outage.jsonl "s24 s24wb" 30 && python3 scripts/linux_check/outage_summary.py results/linux/outage.jsonl   # полный обрыв
+uv run --with pytest pytest skill/tests -q                                                      # навык по TCP на диске, обрыв связи, аренда свежести и предел памяти, 17 тестов
+AR02_PROTOCOL=s24wb uv run --with pytest pytest skill/tests -q                                  # то же для отложенной записи
+skill/tests/agent/run_agent.sh results/skill/agent-check.jsonl                                  # агент Hermes, нужны Docker и ключ OpenRouter
+uv run python scripts/replay_agent_trace.py results/skill/agent-logs/mount-trace.jsonl results/skill/replay.json
+uv run python scripts/campaign_report.py --export results/main/export.json --curve results/main/curve-public.json --out results/main --train-data case/dataset/train.jsonl
+uv run python scripts/campaign_report.py --export results/repeat/export.json --curve results/repeat/curve-public.json --out results/repeat --train-data case/dataset/train.jsonl
+uv run python scripts/compare_campaigns.py --curve "первая кампания=results/main/curve-public.json" --curve "повтор=results/repeat/curve-public.json" --out results/repeat/compare.png
 uv run python scripts/collect_repo_stats.py --per-language 8 --out mountsim/data/repo_stats.json   # нужен gh
 ```
 
@@ -63,4 +89,4 @@ uv run python scripts/collect_repo_stats.py --per-language 8 --out mountsim/data
 
 ## Модели
 
-Решатель и метрика работают без LLM. Модель нужна только исследователям арены. Проверочный прогон 06.11.2026 шел на Claude Opus 5.5 (`claude-opus-5-5`), потому что доступ к моделям курса выдают с пятницы. Основная кампания пойдет на модели курса (DeepSeek 4.x), версия и Intelligence Index будут записаны в [campaign.md](case/campaign/campaign.md) в день запуска.
+Решатель и метрика работают без LLM. Модель нужна только исследователям арены. Проверочный прогон 06.11.2026 шел на Claude Opus 5.5 (`claude-opus-5-5`), потому что доступ к моделям курса выдают с пятницы. Основная кампания шла на модели курса DeepSeek V4.1 Flash, снимок `deepseek/deepseek-v4.1-flash-1017` через OpenRouter с `reasoning_effort=max`. Intelligence Index по Artificial Analysis на 12.11.2026 равен 33. Исследователи работают в харнесе Hermes из интеграции арены.

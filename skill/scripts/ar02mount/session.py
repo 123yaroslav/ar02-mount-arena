@@ -1,0 +1,519 @@
+"""Сессия монтирования поверх TCP. Сервер у пользователя и мост клиента в песочнице.
+
+Код протокола берется из protocols/<имя> без изменений. Три расширения для настоящей
+ФС сделаны подклассами, а не правкой выращенного кода.
+
+1. rmdir. В сценариях кейса каталоги не удаляются, поэтому в протоколе нет этой
+   операции. Сервер выполняет ее как остальные мутации, клиент S24 считает ее мутацией
+   и сбрасывает кэш пути.
+2. Переименование каталога. В симуляторе оно запрещено, а на диске нужно. Клиент S24
+   при сбросе каталога забывает и все пути под ним, иначе stat старого пути отвечал бы
+   из кэша.
+3. mtime. Протокол передает только тип и размер. Мост ставит пути время последнего
+   сброса кэша, чтобы make и редакторы видели, что файл изменился.
+"""
+
+from __future__ import annotations
+
+import concurrent.futures
+import hmac
+import importlib
+import itertools
+import json
+import logging
+import os
+import socket
+import sys
+import threading
+import time
+from pathlib import Path
+
+from .cache import BoundedPrefixes
+from .loop import Conn, Env, Loop, tune_socket
+from .realfs import RealFS, make_watcher, wait_until
+
+log = logging.getLogger("ar02mount")
+PROTOCOLS = Path(__file__).resolve().parents[1] / "protocols"
+MUTATING = {"create", "write", "truncate", "mkdir", "unlink", "rmdir", "rename"}
+_loaded: dict[str, tuple[type, type]] = {}
+
+
+def load_protocol(name: str) -> tuple[type, type]:
+    """Классы Client и Server протокола. В одном процессе живет один протокол."""
+    if name in _loaded:
+        return _loaded[name]
+    if _loaded:
+        raise RuntimeError("в одном процессе можно загрузить только один протокол")
+    base = PROTOCOLS / name
+    if not (base / "protocol" / "client.py").exists():
+        raise SystemExit(f"нет протокола {name} в {PROTOCOLS}")
+    sys.path.insert(0, str(base))
+    client_mod = importlib.import_module("protocol.client")
+    server_mod = importlib.import_module("protocol.server")
+    if hasattr(client_mod, "MUTATIONS"):
+        client_mod.MUTATIONS.add("rmdir")
+
+    class MountServer(server_mod.Server):
+        def execute(self, h, payload):
+            if h.get("op") == "rmdir":
+                self.fs.rmdir(h["path"])
+                return {"ok": True}, b""
+            return super().execute(h, payload)
+
+    base = client_mod.Client
+
+    def __init__(self, env, config):
+        base.__init__(self, env, config)
+        self.mtimes = {}
+
+    def _invalidate(self, path):
+        was_dir = self.meta.get(path) == ("d",) or path in self.kids
+        base._invalidate(self, path)
+        now = time.time()
+        self.mtimes[path] = now
+        self.mtimes[path.rsplit("/", 1)[0] if "/" in path else ""] = now
+        if was_dir:
+            prefix = path + "/" if path else ""
+            for p in [p for p in self.meta if p.startswith(prefix)]:
+                self.meta.pop(p, None)
+                self.pre.pop(p, None)
+                self.gen[p] = self.gen.get(p, 0) + 1
+            for d in [d for d in self.kids if d.startswith(prefix)]:
+                self.kids.pop(d, None)
+
+    attrs = {"__init__": __init__}
+    if hasattr(base, "_invalidate"):
+        # Кэш путей есть только у S24. baseline и classic расширение 2 не нужно.
+        attrs["_invalidate"] = _invalidate
+    MountClient = type("MountClient", (base,), attrs)
+    _loaded[name] = (MountClient, MountServer)
+    return _loaded[name]
+
+
+def parse_addr(addr: str, default_host: str = "127.0.0.1") -> tuple[str, int]:
+    host, _, port = addr.rpartition(":")
+    return host or default_host, int(port)
+
+
+class ServeSession:
+    """Сервер у пользователя. Каждое подключение это своя сессия протокола.
+
+    Сессии не мешают друг другу. Правку пользователя получают все. Свою мутацию сессия
+    не получает обратно уведомлением, а остальные получают, как правку пользователя.
+    """
+
+    def __init__(self, root: str, listen: tuple[str, int], protocol: str = "s24",
+                 read_only: bool = False, watcher: str = "auto", token: bytes = b"") -> None:
+        _client_cls, self.server_cls = load_protocol(protocol)
+        self.token = token
+        self.fs = RealFS(root, read_only)
+        self.read_only = read_only
+        self.loop = Loop()
+        self.listener = socket.create_server(listen, reuse_port=False)
+        self.listener.setblocking(False)
+        self.address = self.listener.getsockname()[:2]
+        self.sessions: dict[Conn, object] = {}
+        self.watcher = make_watcher(self.fs.root, self._changed, watcher)
+        import selectors
+
+        self.loop.sel.register(self.listener, selectors.EVENT_READ, self._accept)
+
+    def _accept(self, _mask: int) -> None:
+        sock, addr = self.listener.accept()
+        tune_socket(sock)
+        log.info("подключение %s", addr)
+        env = Env(self.loop)
+        conn = Conn(self.loop, sock, lambda data: self._hello(conn, env, data), None)
+        env.conn = conn
+        if not self.token:
+            self._hello(conn, env, b"")
+
+    def _hello(self, conn: Conn, env: Env, data: bytes) -> None:
+        """Первая рамка клиента это токен, если сервер запущен с токеном."""
+        if self.token and not hmac.compare_digest(data, self.token):
+            log.warning("неверный токен, соединение закрыто")
+            conn.close()
+            return
+        server = self.server_cls(env, self.fs, {"read_only": self.read_only, "staleness_seconds": 1.0})
+        env.obj = server
+        conn.on_message = lambda frame: self._dispatch(server, frame)
+        conn.on_close = lambda: self._closed(conn)
+        self.sessions[conn] = server
+        log.info("сессия началась, всего %d", len(self.sessions))
+        server.on_start()
+
+    def _dispatch(self, server, frame: bytes) -> None:
+        self.fs.writer = id(server)
+        try:
+            server.on_message(frame)
+        finally:
+            self.fs.writer = None
+
+    def _closed(self, conn: Conn) -> None:
+        if self.sessions.pop(conn, None) is not None:
+            log.info("сессия закончилась, осталось %d", len(self.sessions))
+
+    def _changed(self, path: str) -> None:
+        self.loop.call_soon_threadsafe(lambda: self._notify(path))
+
+    def _notify(self, path: str) -> None:
+        for server in list(self.sessions.values()):
+            if not self.fs.is_own(path, id(server)):
+                server.on_local_change(path)
+
+    def run(self) -> None:
+        self.watcher.start()
+        try:
+            self.loop.run()
+        finally:
+            self.watcher.stop()
+
+    def start_background(self) -> threading.Thread:
+        t = threading.Thread(target=self.run, daemon=True)
+        t.start()
+        return t
+
+    def stop(self) -> None:
+        self.loop.stop()
+
+
+class Bridge:
+    """Клиент протокола в своем потоке. FUSE и тесты зовут call(op) из любых потоков.
+
+    Переподключение. Обрыв замечают keepalive TCP и TCP_USER_TIMEOUT (Linux), см.
+    loop.tune_socket. Медленную, но живую передачу они не рвут, потому что срабатывают
+    только на тишину или на неподтвержденные данные. После обрыва мост сам дозванивается
+    с паузами от 0,2 до 5 с. Новое подключение это новая сессия протокола со свежим
+    снимком дерева, поэтому правки пользователя за время обрыва не теряются.
+
+    Что видит агент. Операция ждет подключения не дольше timeout, потом получает EIO,
+    так что монтирование не виснет навсегда. stat, listdir, read и flush, начатые до
+    обрыва, повторяются после него. Мутация, начатая до обрыва, получает EIO, потому
+    что неизвестно, дошла ли она. У s24wb подтвержденные агенту, но еще не доставленные
+    мутации лежат в журнале и досылаются в новой сессии до любых других операций.
+    Повтор create, write и truncate ничего не портит, а EEXIST от mkdir и ENOENT от
+    unlink, rmdir и rename при повторе значат, что мутация уже дошла.
+
+    Аренда свежести. Клиент протокола отвечает из своего буфера, пока сервер шлет
+    уведомления о правках. Если связь молча пропала, уведомления не приходят, и буфер
+    устаревает. Поэтому мост каждые PING_EVERY секунд шлет ping, сервер сразу отвечает
+    pong. Pong идет по тому же соединению после всех уведомлений, отправленных раньше,
+    значит, после pong на ping, отправленный в момент p, клиент знает обо всех правках
+    до p минус задержка watcher. Операции идут в клиент протокола, только пока не истекла
+    аренда p + LEASE, иначе ждут следующего pong. Обрыв мост объявляет сам после SILENCE
+    секунд, за которые не пришло ни байта. Долгая пачка на медленном канале под это не
+    попадает, байты идут, хотя pong стоит за ними в очереди.
+    """
+
+    RETRY = {"stat", "listdir", "read", "flush"}
+    PING_EVERY = 0.25
+    LEASE = 0.9  # окно свежести 1 с минус задержка watcher 0,05 с и запас
+    SILENCE = 5.0
+    ALREADY = {"mkdir": "EEXIST", "unlink": "ENOENT", "rmdir": "ENOENT", "rename": "ENOENT"}
+
+    def __init__(self, server: tuple[str, int], protocol: str = "s24", read_only: bool = False,
+                 timeout: float = 120.0, token: bytes = b"", trace: str | None = None,
+                 reconnect: bool = True, cache_bytes: int = 0, lease: bool = True) -> None:
+        self.client_cls, _server_cls = load_protocol(protocol)
+        self.server = server
+        self.token = token
+        self.timeout = timeout
+        self.read_only = read_only
+        self.reconnect = reconnect
+        self.cache_bytes = cache_bytes  # предел буфера прочитанных файлов, 0 без предела
+        self.lease = lease
+        self.lease_until = 0.0
+        self.ping_seq = itertools.count(1)
+        self.pings: dict[int, float] = {}  # номер ping -> время отправки, ответа еще нет
+        self.lease_waits = 0  # сколько операций ждали продления аренды
+        # трасса операций в JSONL, по строке на операцию: время начала, длительность, итог
+        trace = trace or os.environ.get("AR02MOUNT_TRACE")
+        self.trace = open(trace, "a", buffering=1) if trace else None
+        self.trace_lock = threading.Lock()
+        self.loop = Loop()
+        self.ids = itertools.count(1)
+        self.futures: dict[int, concurrent.futures.Future] = {}
+        self.inflight: dict[int, dict] = {}  # отданы текущему клиенту, ответа еще нет
+        self.queued: list[tuple[int, dict]] = []  # пришли во время обрыва
+        self.journal: list[dict] = []  # s24wb, подтверждены агенту, доставка не подтверждена
+        self.pending_replay: list[dict] = []  # часть журнала, которую новая сессия еще не дослала
+        self.connected = threading.Event()
+        self.closed = threading.Event()
+        self.gen = 0
+        self.ever_ready = False
+        self.reconnects = 0
+        self.replayed = 0
+        self.conn: Conn | None = None
+        self.client = None
+        self.started = time.time()
+        self.t0 = time.monotonic()
+        self.own_mtimes: dict[str, float] = {}
+        sock = self._dial(30)
+        self.thread = threading.Thread(target=self.loop.run, daemon=True)
+        self.thread.start()
+        self.loop.call_soon_threadsafe(lambda: self._attach(sock))
+
+    # --- соединение, все методы ниже идут в потоке цикла -------------------
+    def _dial(self, timeout: float) -> socket.socket:
+        sock = socket.create_connection(self.server, timeout=timeout)
+        tune_socket(sock)
+        return sock
+
+    def _attach(self, sock: socket.socket) -> None:
+        self.gen += 1
+        gen = self.gen
+        holder: dict = {}
+        env = Env(self.loop, reply=lambda op_id, result: self._reply(gen, op_id, result))
+        conn = Conn(self.loop, sock, lambda data: self._got(holder["client"], data), lambda: self._lost(gen))
+        conn.on_pong = lambda seq: self._pong(gen, seq)
+        env.conn = conn
+        if self.token:
+            conn.send(self.token)
+        client = self.client_cls(env, {"read_only": self.read_only, "staleness_seconds": 1.0})
+        holder["client"] = env.obj = client
+        if self.cache_bytes and isinstance(getattr(client, "pre", None), dict):
+            client.pre = BoundedPrefixes(self.cache_bytes)
+        if hasattr(client, "_async_done"):
+            self._watch_delivery(client)
+        self.conn, self.client = conn, client
+        self.lease_until = 0.0
+        self.pings = {}
+        if self.lease:
+            self._tick(gen)
+        client.on_start()
+        self.pending_replay, self.journal = self.journal, []
+        self._replay(gen)
+
+    def _got(self, client, data: bytes) -> None:
+        # хоть одно сообщение от сервера значит, что токен принят и сервер наш
+        self.ever_ready = True
+        client.on_message(data)
+
+    def _watch_delivery(self, client) -> None:
+        """Журнал s24wb пустеет, когда сервер подтвердил все отложенные мутации."""
+        done = client._async_done
+
+        def wrapped(req, header):
+            done(req, header)
+            if not client.async_reqs and client is self.client and self.connected.is_set():
+                self.journal.clear()
+
+        client._async_done = wrapped
+
+    def _replay(self, gen: int) -> None:
+        """Досылка журнала по одной мутации, потом операции, которые ждали подключения."""
+        if gen != self.gen:
+            return
+        if not self.pending_replay:
+            self._resume()
+            return
+        op = self.pending_replay.pop(0)
+        op_id = -next(self.ids)
+
+        def back(result: dict) -> None:
+            if not result.get("ok") and result.get("error") != self.ALREADY.get(op["op"]):
+                log.error("отложенная мутация %s %s не дошла после обрыва, %s",
+                          op["op"], op.get("path"), result.get("error"))
+            self.replayed += 1
+            self._replay(gen)
+
+        self.futures[op_id] = _Callback(back)
+        self.inflight[op_id] = op
+        self.client.on_op(op_id, dict(op))
+
+    def _resume(self) -> None:
+        if not getattr(self.client, "async_reqs", None):
+            self.journal.clear()
+        retry = sorted(self.inflight.items())
+        self.inflight = {}
+        self.connected.set()
+        pending, self.queued = retry + sorted(self.queued), []
+        for op_id, op in pending:
+            self._submit(op_id, op, draining=True)
+
+    # --- аренда свежести ---------------------------------------------------
+    def _leased(self) -> bool:
+        return not self.lease or self.loop.now() < self.lease_until
+
+    def _tick(self, gen: int) -> None:
+        conn = self.conn
+        if gen != self.gen or self.closed.is_set() or conn is None or conn.closed:
+            return
+        now = self.loop.now()
+        for seq in [k for k, t in self.pings.items() if now - t > 2 * self.SILENCE]:
+            del self.pings[seq]
+        if self.pings and now - conn.last_rx > self.SILENCE and now - min(self.pings.values()) > self.SILENCE:
+            log.warning("от сервера ни байта %.0f с, считаю связь потерянной", now - conn.last_rx)
+            conn.close()  # дальше _lost и переподключение
+            return
+        seq = next(self.ping_seq)
+        self.pings[seq] = now
+        conn.ping(seq)
+        self.loop.call_later(self.PING_EVERY, lambda: self._tick(gen))
+
+    def _pong(self, gen: int, seq: int) -> None:
+        if gen != self.gen:
+            return
+        sent = self.pings.pop(seq, None)
+        if sent is None:
+            return
+        for older in [k for k in self.pings if k < seq]:
+            del self.pings[older]
+        self.lease_until = max(self.lease_until, sent + self.LEASE)
+        if self.queued and self.connected.is_set() and self._leased():
+            pending, self.queued = sorted(self.queued), []
+            for op_id, op in pending:
+                self._submit(op_id, op, draining=True)
+
+    def _lost(self, gen: int) -> None:
+        if gen != self.gen:
+            return
+        self.connected.clear()
+        if not getattr(self.client, "async_reqs", None):
+            self.journal.clear()  # все отложенные мутации сервер уже подтвердил
+        interrupted = []
+        for op_id, op in sorted(self.inflight.items()):
+            if op_id < 0:
+                interrupted.append(op)  # досылка прервалась на этой мутации
+                self.inflight.pop(op_id)
+                self.futures.pop(op_id, None)
+            elif op["op"] not in self.RETRY:
+                self.inflight.pop(op_id)
+                self._resolve(op_id, {"ok": False, "error": "EIO"})
+        # порядок как у исходных мутаций. Досланные в этой сессии, прерванная, еще не досланные
+        self.journal = self.journal + interrupted + self.pending_replay
+        self.pending_replay = []
+        if self.closed.is_set() or not self.reconnect or not self.ever_ready:
+            # первая сессия так и не началась, это неверный токен или чужой сервер
+            self._fail_all()
+            return
+        log.warning("связь с сервером потеряна, переподключаюсь")
+        threading.Thread(target=self._redial, daemon=True).start()
+
+    def _redial(self) -> None:
+        delay = 0.2
+        while not self.closed.is_set():
+            try:
+                sock = self._dial(10)
+            except OSError:
+                time.sleep(delay)
+                delay = min(delay * 2, 5.0)
+                continue
+            self.reconnects += 1
+            self.started = time.time()
+            log.warning("переподключился, попытка %d", self.reconnects)
+            self.loop.call_soon_threadsafe(lambda: self._attach(sock))
+            return
+
+    def _fail_all(self) -> None:
+        self.closed.set()
+        for op_id in list(self.inflight) + [i for i, _ in self.queued]:
+            self._resolve(op_id, {"ok": False, "error": "EIO"})
+        self.inflight, self.queued = {}, []
+
+    def _submit(self, op_id: int, op: dict, draining: bool = False) -> None:
+        if op_id not in self.futures:
+            return  # вызывающий уже получил EIO по таймауту
+        if not self.connected.is_set():
+            if self.closed.is_set():
+                self._resolve(op_id, {"ok": False, "error": "EIO"})
+            else:
+                self.queued.append((op_id, op))
+            return
+        if not self._leased() or (self.queued and not draining):
+            # буфер клиента мог устареть, либо раньше в очереди уже стоят операции
+            self.lease_waits += 1
+            self.queued.append((op_id, op))
+            return
+        self.inflight[op_id] = op
+        self.client.on_op(op_id, dict(op))
+
+    def _reply(self, gen: int, op_id: int, result: dict) -> None:
+        if gen != self.gen:
+            return  # ответ старой сессии после обрыва
+        op = self.inflight.pop(op_id, None)
+        if op is not None and result.get("ok") and op["op"] in MUTATING:
+            if getattr(self.client, "async_reqs", None):
+                self.journal.append(op)
+            else:
+                self.journal.clear()
+        self._resolve(op_id, result)
+
+    def _resolve(self, op_id: int, result: dict) -> None:
+        fut = self.futures.pop(op_id, None)
+        if fut is not None and not fut.done():
+            fut.set_result(result)
+
+    # --- вызовы из любых потоков ----------------------------------------
+    def call(self, op: dict) -> dict:
+        if self.closed.is_set():
+            return {"ok": False, "error": "EIO"}
+        op_id = next(self.ids)
+        fut: concurrent.futures.Future = concurrent.futures.Future()
+        self.futures[op_id] = fut
+        self.loop.call_soon_threadsafe(lambda: self._submit(op_id, op))
+        t0 = time.monotonic()
+        try:
+            result = fut.result(self.timeout)
+        except concurrent.futures.TimeoutError:
+            self.futures.pop(op_id, None)
+            result = {"ok": False, "error": "EIO"}
+        if self.trace is not None:
+            self._record(op, result, t0)
+        if result.get("ok") and op["op"] in MUTATING:
+            now = time.time()
+            for key in ("path", "dst"):
+                if op.get(key) is not None:
+                    path = op[key]
+                    self.own_mtimes[path] = now
+                    self.own_mtimes[path.rsplit("/", 1)[0] if "/" in path else ""] = now
+        return result
+
+    def _record(self, op: dict, result: dict, t0: float) -> None:
+        row = {"t": round(t0 - self.t0, 6), "dt": round(time.monotonic() - t0, 6), "op": op["op"]}
+        for key in ("path", "dst", "offset", "size"):
+            if op.get(key) is not None:
+                row[key] = op[key]
+        if "data" in op:
+            row["bytes"] = len(op["data"])
+        if result.get("data") is not None:
+            row["got"] = len(result["data"])
+        row["ok"] = bool(result.get("ok"))
+        if not row["ok"]:
+            row["error"] = result.get("error")
+        with self.trace_lock:
+            self.trace.write(json.dumps(row) + "\n")
+
+    def wait_ready(self, timeout: float = 60.0) -> bool:
+        return wait_until(lambda: self.connected.is_set() and getattr(self.client, "ready", True), timeout)
+
+    def mtime(self, path: str) -> float:
+        seen = getattr(self.client, "mtimes", {}).get(path, 0.0)
+        return max(self.started, seen, self.own_mtimes.get(path, 0.0))
+
+    def stats(self) -> dict:
+        conn = self.conn
+        return {"messages_out": conn.messages_out, "messages_in": conn.messages_in,
+                "bytes_out": conn.bytes_out, "bytes_in": conn.bytes_in,
+                "reconnects": self.reconnects, "replayed": self.replayed, "lease_waits": self.lease_waits,
+                **(self.client.pre.stats() if isinstance(getattr(self.client, "pre", None), BoundedPrefixes) else {})}
+
+    def close(self) -> None:
+        if self.connected.is_set() and not self.closed.is_set():
+            self.call({"op": "flush"})
+        self.closed.set()
+        self.loop.call_soon_threadsafe(lambda: self.conn and self.conn.close())
+        self.loop.stop()
+
+
+class _Callback:
+    """Будущее для внутренних операций моста, ответ сразу уходит в функцию."""
+
+    def __init__(self, fn) -> None:
+        self.fn = fn
+
+    def done(self) -> bool:
+        return False
+
+    def set_result(self, result: dict) -> None:
+        self.fn(result)

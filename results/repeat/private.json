@@ -1,0 +1,81 @@
+{
+  "release_id": "ar02-repeat-20261118",
+  "batch_digest": "8e7d48956c5842c6e0cc0d1178bc89608006be1e9047fb22fa649b053da94658",
+  "status": "complete",
+  "ranking_policy": "score-direction-known-tokens-asc-seconds-asc-id-asc-v2",
+  "dataset_digest": "9391154c663297d53ab6a7d3e902c18e9e21efe7fe5b90708f0bd3c70b827c40",
+  "winners": [
+    "S25",
+    "S24"
+  ],
+  "scores": [
+    {
+      "candidate_id": "S25",
+      "digest": "62af911a416e191fedef17a077964d0e633d9f3b0e5beb4fdca5a143a72a9980",
+      "score": 6.872577504130614,
+      "by_scenario_and_rtt": {
+        "big_file": 1.452,
+        "grep": 7.004,
+        "rtt1": 3.804,
+        "rtt20": 7.098,
+        "rtt200": 9.462,
+        "rtt80": 8.732,
+        "session": 5.441,
+        "small_reads": 2.32,
+        "walk": 333.785,
+        "writes": 2.459
+      }
+    },
+    {
+      "candidate_id": "S24",
+      "digest": "1d4a121c1101e63d7421d85df6a6ddc3c7247a1023926ab67dbad0d62446ac29",
+      "score": 6.136599314336653,
+      "by_scenario_and_rtt": {
+        "big_file": 1.49,
+        "grep": 6.197,
+        "rtt1": 3.745,
+        "rtt20": 6.34,
+        "rtt200": 7.992,
+        "rtt80": 7.474,
+        "session": 4.929,
+        "small_reads": 2.285,
+        "walk": 401.836,
+        "writes": 1.278
+      }
+    },
+    {
+      "candidate_id": "S21",
+      "digest": "656c62c9696295feda19035aff89983071e0ef4a9ee2accc42a4aa388220d4b8",
+      "score": 6.008186281097779,
+      "by_scenario_and_rtt": {
+        "big_file": 1.462,
+        "grep": 7.004,
+        "rtt1": 3.542,
+        "rtt20": 6.208,
+        "rtt200": 8.001,
+        "rtt80": 7.407,
+        "session": 4.623,
+        "small_reads": 2.325,
+        "walk": 338.312,
+        "writes": 1.263
+      }
+    },
+    {
+      "candidate_id": "S17",
+      "digest": "847354d5aecc2d91ef1abe3005a39e1992a2d77f9e81e3a17a24663591ece586",
+      "score": 4.685938710250351,
+      "by_scenario_and_rtt": {
+        "big_file": 1.476,
+        "grep": 2.22,
+        "rtt1": 3.212,
+        "rtt20": 4.648,
+        "rtt200": 5.875,
+        "rtt80": 5.498,
+        "session": 2.956,
+        "small_reads": 2.245,
+        "walk": 367.79,
+        "writes": 1.324
+      }
+    }
+  ]
+}
