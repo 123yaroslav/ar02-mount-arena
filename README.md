@@ -112,7 +112,7 @@ scripts/linux_check/outage.sh results/linux/outage.jsonl "s24 s24wb" 30 && pytho
 uv run python scripts/wan_check/bench.py --server IP:PORT --protocol s24wb --token-file token --site eu --out results/wan/wan.jsonl   # по интернету, serve на сервере
 uv run python scripts/wan_check/summary.py results/wan/wan.jsonl results/wan/summary.json > results/wan/summary.txt
 uv run --with pytest pytest skill/tests -q                                                      # навык на S24 по TCP на диске, обрыв связи, аренда свежести, предел памяти и журнал записей, 23 теста и 1 пропуск
-AR02_PROTOCOL=s24wb uv run --with pytest pytest skill/tests -q                                  # то же для s24wb, протокола по умолчанию, 25 тестов
+AR02_PROTOCOL=s24wb uv run --with pytest pytest skill/tests -q                                  # то же для s24wb, протокола по умолчанию, 27 тестов
 skill/tests/agent/run_agent.sh results/skill/agent-check.jsonl                                  # агент Hermes, нужны Docker и ключ OpenRouter
 uv run python scripts/replay_agent_trace.py results/skill/agent-logs/mount-trace.jsonl results/skill/replay.json
 uv run python scripts/campaign_report.py --export results/main/export.json --curve results/main/curve-public.json --out results/main --train-data case/dataset/train.jsonl

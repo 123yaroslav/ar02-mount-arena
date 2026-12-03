@@ -157,6 +157,7 @@ class ServeSession:
         self.conflicts_saved = 0
         self.known: dict[Conn, int] = {}  # номер правки человека, известный мосту, по соединению
         self.diverted_now: list[str] = []  # пути, чьи мутации ушли в копию за текущую рамку
+        self.dispatch_conn: Conn | None = None
         self.fs.on_divert = self._diverted
         self.watcher = make_watcher(self.fs.root, self._changed, watcher)
         import selectors
@@ -187,7 +188,9 @@ class ServeSession:
         conn.on_ctrl = lambda obj: self._ctrl(conn, obj)
         self.sessions[conn] = server
         log.info("сессия началась, всего %d", len(self.sessions))
-        conn.ctrl({"t": "hello", "inst": self.inst, "watch_delay": round(self.watcher.max_delay, 3)})
+        # useq в hello нужен мосту без аренды, иначе до первой правки его base был бы 0
+        conn.ctrl({"t": "hello", "inst": self.inst, "useq": self.useq,
+                   "watch_delay": round(self.watcher.max_delay, 3)})
         server.on_start()
 
     def _ctrl(self, conn: Conn, obj: dict) -> None:
@@ -221,24 +224,30 @@ class ServeSession:
         if known is not None:
             self.fs.guard = lambda path: self.last_user.get(path, 0) > known
         self.diverted_now = []
+        self.dispatch_conn = conn
         try:
             server.on_message(frame)
         finally:
             self.fs.writer = None
             self.fs.guard = None
-        for path, saved, kind in self.diverted_now:
+            self.dispatch_conn = None
+        for path in self.diverted_now:
             # ответ ok уже ушел, теперь клиент должен забыть свою версию пути
             server.on_local_change(path)
-            conn.ctrl({"t": "diverted", "path": path, "saved": saved, "op": kind})
 
     def _diverted(self, path: str, saved: str | None, kind: str) -> None:
         if saved:
             self.conflicts_saved += 1
-        self.diverted_now.append((path, saved, kind))
+        self.diverted_now.append(path)
+        if self.dispatch_conn is not None:
+            # до ответа на мутацию, чтобы ближайший fsync агента уже вернул EIO
+            self.dispatch_conn.ctrl({"t": "diverted", "path": path, "saved": saved, "op": kind})
 
     def _closed(self, conn: Conn) -> None:
         self.known.pop(conn, None)
-        if self.sessions.pop(conn, None) is not None:
+        server = self.sessions.pop(conn, None)
+        if server is not None:
+            self.fs.forget_writer(id(server))
             log.info("сессия закончилась, осталось %d", len(self.sessions))
 
     def _changed(self, path: str) -> None:
@@ -426,6 +435,7 @@ class Bridge:
             if self.server_inst is not None and obj.get("inst") != self.server_inst:
                 log.warning("сервер перезапускался, номера правок начались заново")
             self.server_inst = obj.get("inst")
+            self.useq_seen = max(self.useq_seen, int(obj.get("useq") or 0))
             # Чем дольше сервер замечает правку, тем короче аренда. Иначе правка, которую
             # опрос заметил через 0,3 с, могла бы прийти позже окна свежести 1 с.
             delay = float(obj.get("watch_delay", 0.05))
@@ -440,7 +450,10 @@ class Bridge:
             self.useq_seen = max(self.useq_seen, int(obj.get("seq") or 0))
             return
         if obj.get("t") == "diverted":
-            # мутация пришла на сервер позже правки человека, которую агент не видел
+            # мутация пришла на сервер позже правки человека, которую агент не видел. В файл
+            # она не попала, поэтому ближайший fsync агента вернет EIO
+            with self.fail_lock:
+                self.unreported_failures.append((obj.get("path"), "conflict"))
             self.conflicts += 1
             if obj.get("saved"):
                 self.conflict_files.append(obj["saved"])

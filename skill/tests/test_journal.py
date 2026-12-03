@@ -152,7 +152,7 @@ def test_stalled_write_does_not_overwrite_user_edit(world):
     доходит по старому соединению. Мост не переподключался, досылки не было, поэтому
     сверку делает сервер по base. Файл человека цел, версия агента лежит рядом.
     """
-    root, _server, proxy, bridge, _jpath = world
+    root, server, proxy, bridge, _jpath = world
     b = bridge()
     assert read(b, "pkg/b.py") == b"old\n"
     # аренда свежая, иначе запись ждала бы pong и ушла бы уже с новым base
@@ -175,10 +175,55 @@ def test_stalled_write_does_not_overwrite_user_edit(world):
     assert (root / "pkg" / "b.py").read_bytes() == b"user\n", "правка человека не должна затираться"
     assert wait_until(lambda: b.stats()["conflicts"] >= 1, timeout=5, step=0.05)
     assert b.conflict_files == [f"pkg/{copy.name}"]
+    # запись агента в файл не попала, ближайший fsync говорит об этом, следующий уже нет
+    assert b.call({"op": "flush", "path": "pkg/b.py"}) == {"ok": False, "error": "EIO"}
+    assert b.call({"op": "flush", "path": "pkg/b.py"}).get("ok")
     assert wait_until(lambda: read(b, "pkg/b.py") == b"user\n", timeout=10, step=0.1)
-    # мост уже видел правку человека, новая запись идет в сам файл
-    assert b.call({"op": "write", "path": "pkg/a.py", "offset": 0, "data": b"v2\n"}).get("ok")
-    assert wait_until(lambda: (root / "pkg" / "a.py").read_bytes() == b"v2\n", timeout=10, step=0.05)
+    # мост уже видел правку человека, дописывание идет в сам файл, а не в копию
+    assert b.call({"op": "write", "path": "pkg/b.py", "offset": 5, "data": b"agent\n"}).get("ok")
+    assert wait_until(lambda: (root / "pkg" / "b.py").read_bytes() == b"user\nagent\n", timeout=10, step=0.05)
+    assert copy.read_bytes() == b"agent-b\n"
+    time.sleep(0.6)  # watcher увидел копию, но правкой человека она не считается
+    assert f"pkg/{copy.name}" not in server.last_user
+
+
+def test_agent_dir_rename_is_not_a_user_edit(world):
+    """Пути внутри каталога, который переименовал агент, не считаются правкой человека.
+
+    Иначе следующая запись агента в такой путь могла уйти со старым base и попасть в копию
+    конфликта, хотя человек ничего не трогал.
+    """
+    root, server, _proxy, bridge, _jpath = world
+    b = bridge()
+    assert b.call({"op": "mkdir", "path": "logs"}).get("ok")
+    assert b.call({"op": "create", "path": "logs/run.log"}).get("ok")
+    assert b.call({"op": "write", "path": "logs/run.log", "offset": 0, "data": b"start\n"}).get("ok")
+    assert b.call({"op": "flush", "path": "logs/run.log"}).get("ok")
+    time.sleep(0.8)  # watcher увидел созданные файлы
+    useq = server.useq
+    assert b.call({"op": "rename", "path": "logs", "dst": "old-logs"}).get("ok")
+    time.sleep(0.8)  # watcher опросом видит переименование раньше следующих записей
+    assert server.useq == useq, "правкой человека засчитано переименование агента"
+    assert "old-logs/run.log" not in server.last_user
+    for i in range(20):
+        assert b.call({"op": "write", "path": "old-logs/run.log", "offset": 6 + 2 * i, "data": b"x\n"}).get("ok")
+    assert b.call({"op": "flush", "path": "old-logs/run.log"}).get("ok")
+    assert (root / "old-logs" / "run.log").read_bytes() == b"start\n" + b"x\n" * 20
+    assert not list(root.rglob("*.agent-conflict-*"))
+
+
+def test_no_lease_bridge_knows_earlier_edits(world):
+    """Без аренды pong не приходят, номер правок мост берет из hello."""
+    root, _server, _proxy, bridge, _jpath = world
+    (root / "pkg" / "b.py").write_text("user\n")
+    time.sleep(0.8)  # правка человека до подключения
+    b = bridge(lease=False)
+    assert read(b, "pkg/b.py") == b"user\n"
+    assert b.call({"op": "truncate", "path": "pkg/b.py", "size": 0}).get("ok")
+    assert b.call({"op": "write", "path": "pkg/b.py", "offset": 0, "data": b"agent\n"}).get("ok")
+    assert b.call({"op": "flush", "path": "pkg/b.py"}).get("ok")
+    assert wait_until(lambda: (root / "pkg" / "b.py").read_bytes() == b"agent\n", timeout=10, step=0.05)
+    assert not list((root / "pkg").glob("*.agent-conflict-*"))
 
 
 def test_journal_empty_after_normal_delivery(world):
