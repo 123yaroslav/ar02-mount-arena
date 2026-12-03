@@ -1,0 +1,68 @@
+{
+ "eu": {
+  "rtt_ms": 176,
+  "phases": {
+   "walk": {
+    "baseline": 86.51,
+    "s24": 0.74,
+    "s24wb": 0.72
+   },
+   "grep": {
+    "baseline": 212.38,
+    "s24": 27.04,
+    "s24wb": 35.75
+   },
+   "small_reads": {
+    "baseline": 14.09,
+    "s24": 6.44,
+    "s24wb": 6.89
+   },
+   "big_file": {
+    "baseline": 20.27,
+    "s24": 4.2,
+    "s24wb": 2.68
+   },
+   "writes": {
+    "baseline": 23.07,
+    "s24": 22.71,
+    "s24wb": 2.72
+   }
+  },
+  "s24_geomean": 6.3,
+  "s24wb_geomean": 9.9,
+  "all_match": true
+ },
+ "us": {
+  "rtt_ms": 360,
+  "phases": {
+   "walk": {
+    "baseline": 176.9,
+    "s24": 1.16,
+    "s24wb": 1.27
+   },
+   "grep": {
+    "baseline": 579.39,
+    "s24": 56.28,
+    "s24wb": 51.45
+   },
+   "small_reads": {
+    "baseline": 24.92,
+    "s24": 12.45,
+    "s24wb": 13.52
+   },
+   "big_file": {
+    "baseline": 54.5,
+    "s24": 7.52,
+    "s24wb": 6.16
+   },
+   "writes": {
+    "baseline": 54.03,
+    "s24": 45.06,
+    "s24wb": 10.21
+   }
+  },
+  "s24_geomean": 7.7,
+  "s24wb_geomean": 10.6,
+  "all_match": true
+ }
+}

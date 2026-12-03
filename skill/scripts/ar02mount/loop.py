@@ -5,10 +5,16 @@ env.reply(op_id, result). В симуляторе эти вызовы обслу
 временем, здесь их обслуживает один поток с selectors и настоящим временем. Сообщение
 протокола идет по TCP рамкой из 4 байт длины и тела.
 
-Кроме сообщений протокола транспорт возит ping и pong для аренды свежести. Их рамка
-это служебное значение вместо длины и 8 байт номера. Протокол их не видит. Conn на
-любой стороне сразу отвечает pong на ping, а pong отдает в on_pong. Поэтому serve и
-mount должны быть одной версии навыка.
+Кроме сообщений протокола транспорт возит служебные рамки. Протокол их не видит, поэтому
+serve и mount должны быть одной версии навыка.
+
+PING и PONG держат аренду свежести. Рамка это служебное значение вместо длины и 8 байт
+номера. Conn на любой стороне сразу отвечает pong на ping, а pong отдает в on_pong.
+PONG2 это pong с еще 8 байтами, их дает pong_extra. Сервер кладет туда номер последней
+правки человека, так мост знает, какие правки уже учтены в его буфере.
+CTRL это служебное сообщение в JSON. После значения идут 4 байта длины и тело. Через
+него сервер шлет приветствие с номером своего запуска, а мост перед досылкой журнала
+спрашивает, какие пути человек менял, и отдает версию агента на сохранение рядом.
 """
 
 from __future__ import annotations
@@ -16,6 +22,7 @@ from __future__ import annotations
 import collections
 import heapq
 import itertools
+import json
 import logging
 import selectors
 import socket
@@ -28,6 +35,8 @@ log = logging.getLogger("ar02mount")
 
 PING = 0xFFFFFFF0  # служебные значения поля длины, сообщения протокола такой длины не бывает
 PONG = 0xFFFFFFF1
+CTRL = 0xFFFFFFF2
+PONG2 = 0xFFFFFFF3
 
 
 def tune_socket(sock: socket.socket, idle: int = 5, interval: int = 2, count: int = 3,
@@ -138,7 +147,9 @@ class Conn:
         self.messages_in = 0
         self.pings = 0
         self.last_rx = loop.now()
-        self.on_pong: Callable[[int], None] | None = None
+        self.on_pong: Callable[..., None] | None = None
+        self.on_ctrl: Callable[[dict], None] | None = None
+        self.pong_extra: Callable[[], int] | None = None
         sock.setblocking(False)
         sock.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
         loop.sel.register(sock, selectors.EVENT_READ, self._ready)
@@ -162,6 +173,23 @@ class Conn:
             return
         self.wbuf += struct.pack(">IQ", kind, seq)
         self.bytes_out += 12
+        self._flush()
+
+    def _pong2(self, seq: int, extra: int) -> None:
+        if self.closed:
+            return
+        self.wbuf += struct.pack(">IQQ", PONG2, seq, extra)
+        self.bytes_out += 20
+        self._flush()
+
+    def ctrl(self, obj: dict) -> None:
+        """Служебное сообщение в JSON. Идет по тому же соединению в общем порядке."""
+        if self.closed:
+            return
+        body = json.dumps(obj, separators=(",", ":")).encode()
+        self.wbuf += struct.pack(">II", CTRL, len(body))
+        self.wbuf += body
+        self.bytes_out += len(body) + 8
         self._flush()
 
     def _flush(self) -> None:
@@ -203,9 +231,35 @@ class Conn:
                 del self.rbuf[:12]
                 if n == PING:
                     self.pings += 1
-                    self._control(PONG, seq)
+                    if self.pong_extra is not None:
+                        self._pong2(seq, int(self.pong_extra()))
+                    else:
+                        self._control(PONG, seq)
                 elif self.on_pong is not None:
-                    self.on_pong(seq)
+                    self.on_pong(seq, None)
+                if self.closed:
+                    return
+                continue
+            if n == PONG2:
+                if len(self.rbuf) < 20:
+                    break
+                seq, extra = struct.unpack(">QQ", self.rbuf[4:20])
+                del self.rbuf[:20]
+                if self.on_pong is not None:
+                    self.on_pong(seq, extra)
+                if self.closed:
+                    return
+                continue
+            if n == CTRL:
+                if len(self.rbuf) < 8:
+                    break
+                size = struct.unpack(">I", self.rbuf[4:8])[0]
+                if len(self.rbuf) < 8 + size:
+                    break
+                body = bytes(self.rbuf[8 : 8 + size])
+                del self.rbuf[: 8 + size]
+                if self.on_ctrl is not None:
+                    self.on_ctrl(json.loads(body))
                 if self.closed:
                     return
                 continue

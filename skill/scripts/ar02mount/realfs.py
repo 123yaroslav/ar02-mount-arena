@@ -182,6 +182,68 @@ class RealFS:
             known = self.own.get(path)
         return known is not None and known[1] == writer and known[0] == self.state(path)
 
+    def is_own_any(self, path: str) -> bool:
+        """Нынешнее состояние пути оставила мутация какой-то сессии, а не человек."""
+        with self.lock:
+            known = self.own.get(path)
+        return known is not None and known[0] == self.state(path)
+
+    # --- конфликт при досылке ------------------------------------------
+    def save_conflict(self, path: str, ops: list[dict]) -> str | None:
+        """Сохранить версию агента рядом с файлом, который человек поменял за время обрыва.
+
+        Файл человека не трогается. Рядом появляется <имя>.agent-conflict-<время>. Если
+        первая мутация агента create или truncate до нуля, агент переписал файл целиком, и
+        копия собирается с пустого места. Иначе агент правил часть файла, и его записи
+        накладываются на нынешнюю версию человека, копию стоит просмотреть глазами.
+        """
+        self._writable()
+        parts = split_path(path)
+        if not parts:
+            raise FSError("EINVAL")
+        content = [op for op in ops if op.get("op") in ("create", "truncate", "write")]
+        if not content:
+            return None
+        first = content[0]
+        full = first["op"] == "create" or (first["op"] == "truncate" and int(first.get("size", 1)) == 0)
+        buf = bytearray()
+        if not full:
+            try:
+                with open(self._abs(path), "rb") as f:
+                    buf = bytearray(f.read())
+            except (FSError, OSError):
+                buf = bytearray()
+        for op in content:
+            if op["op"] == "create":
+                buf = bytearray()
+            elif op["op"] == "truncate":
+                size = int(op["size"])
+                buf = buf[:size] + bytearray(max(0, size - len(buf)))
+            else:
+                off, data = int(op["offset"]), op.get("data", b"")
+                if len(buf) < off:
+                    buf += bytearray(off - len(buf))
+                buf[off : off + len(data)] = data
+        parent = "/".join(parts[:-1])
+        try:
+            folder = self._abs(parent) if parent else self.root
+            if not os.path.isdir(folder):
+                raise FSError("ENOTDIR")
+        except FSError:
+            parent, folder = "", self.root  # каталог человек успел удалить, кладем в корень
+        stamp = time.strftime("%Y%m%d-%H%M%S")
+        name = f"{parts[-1]}.agent-conflict-{stamp}"
+        n = 1
+        while os.path.lexists(os.path.join(folder, name)):
+            n += 1
+            name = f"{parts[-1]}.agent-conflict-{stamp}-{n}"
+        try:
+            with open(os.path.join(folder, name), "xb") as f:
+                f.write(bytes(buf))
+        except OSError as e:
+            raise FSError(_code(e)) from None
+        return f"{parent}/{name}" if parent else name
+
 
 class PollWatcher:
     """Опрос дерева раз в interval секунд. Запасной вариант без внешних пакетов."""

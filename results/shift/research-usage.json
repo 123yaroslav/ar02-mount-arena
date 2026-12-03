@@ -1,0 +1,26 @@
+{
+ "runs": {
+  "7c12fbaa-8b32-4ac0-b249-5be9574d7c78": {
+   "prompt_tokens": 143279005,
+   "completion_tokens": 3471745,
+   "total_tokens": 146750750,
+   "attempts": 886,
+   "unreported_attempts": 0
+  },
+  "4473e35f-379c-488c-a686-b1c8034d3614": {
+   "prompt_tokens": 248201663,
+   "completion_tokens": 2529924,
+   "total_tokens": 250731587,
+   "attempts": 1213,
+   "unreported_attempts": 7
+  }
+ },
+ "total": {
+  "prompt_tokens": 391480668,
+  "completion_tokens": 6001669,
+  "total_tokens": 397482337,
+  "attempts": 2099,
+  "unreported_attempts": 7
+ },
+ "note": "Учет прокси модели по двум запускам исследователя. Первый запуск шел до выключения Mac 19.11 в 17.52, второй с 20.11 17.37 на том же журнале. Второй запуск продолжал вызывать модель после финализации, до 21.11"
+}

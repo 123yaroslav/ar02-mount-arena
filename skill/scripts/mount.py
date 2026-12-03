@@ -51,6 +51,19 @@ def cmd_serve(a: argparse.Namespace) -> None:
         s.stop()
 
 
+def _journal_path(a: argparse.Namespace) -> str | None:
+    """Файл журнала отложенных записей. По умолчанию свой на каждую пару сервер и точка монтирования."""
+    if a.journal == "none" or a.protocol != "s24wb" or a.ro:
+        return None
+    if a.journal:
+        return a.journal
+    import hashlib
+
+    key = hashlib.sha1(os.path.realpath(a.mountpoint).encode()).hexdigest()[:8]
+    host, _, port = a.server.rpartition(":")
+    return str(Path("~/.cache/ar02mount").expanduser() / f"journal-{host or 'local'}-{port}-{key}.jsonl")
+
+
 def cmd_mount(a: argparse.Namespace) -> None:
     from ar02mount.session import Bridge, parse_addr
 
@@ -61,7 +74,7 @@ def cmd_mount(a: argparse.Namespace) -> None:
     Path(a.mountpoint).mkdir(parents=True, exist_ok=True)
     bridge = Bridge(parse_addr(a.server), a.protocol, a.ro, timeout=a.op_timeout, token=_token(a.token_file),
                     trace=a.trace, reconnect=not a.no_reconnect, cache_bytes=int(a.cache_mb * 1024 * 1024),
-                    lease=not a.no_lease)
+                    lease=not a.no_lease, journal=_journal_path(a))
     mount(bridge, a.mountpoint, a.ro, threads=not a.single_thread)
 
 
@@ -123,7 +136,8 @@ def main() -> None:
     s = sub.add_parser("serve", help="отдать папку пользователя")
     s.add_argument("--root", required=True)
     s.add_argument("--listen", default="127.0.0.1:7070")
-    s.add_argument("--protocol", default="s24", choices=["s24", "s24wb", "baseline"])
+    s.add_argument("--protocol", default="s24wb", choices=["s24wb", "s24", "baseline"],
+                   help="s24wb по умолчанию, s24 это протокол арены без отложенной записи")
     s.add_argument("--ro", action="store_true", help="только чтение, запись получает EROFS")
     s.add_argument("--watcher", default="auto", choices=["auto", "watchdog", "poll"])
     s.add_argument("--token-file", help="файл с общим секретом, иначе переменная AR02MOUNT_TOKEN")
@@ -132,7 +146,8 @@ def main() -> None:
     m = sub.add_parser("mount", help="смонтировать папку в песочнице")
     m.add_argument("--server", required=True)
     m.add_argument("--mountpoint", required=True)
-    m.add_argument("--protocol", default="s24", choices=["s24", "s24wb", "baseline"])
+    m.add_argument("--protocol", default="s24wb", choices=["s24wb", "s24", "baseline"],
+                   help="тот же, что у serve")
     m.add_argument("--ro", action="store_true")
     m.add_argument("--single-thread", action="store_true", help="операции FUSE строго по одной")
     m.add_argument("--token-file")
@@ -142,6 +157,8 @@ def main() -> None:
     m.add_argument("--no-reconnect", action="store_true", help="после обрыва не переподключаться")
     m.add_argument("--cache-mb", type=float, default=512,
                    help="предел памяти на прочитанные файлы, давно не читанные вытесняются, 0 без предела")
+    m.add_argument("--journal", default="",
+                   help="файл журнала отложенных записей s24wb, по умолчанию в ~/.cache/ar02mount, none без файла")
     m.add_argument("--no-lease", action="store_true",
                    help="не ждать pong сервера перед ответом из буфера. Быстрее, но при тихом обрыве буфер устаревает")
     m.set_defaults(func=cmd_mount)

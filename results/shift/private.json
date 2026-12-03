@@ -1,0 +1,81 @@
+{
+ "release_id": "ar02-shift-20261119",
+ "batch_digest": "79df6ea26ca5bf3f21032dfd66f8b4f76894bd89a1cd9e1b1c5a2154f00d5ea2",
+ "status": "complete",
+ "dataset_digest": "9391154c663297d53ab6a7d3e902c18e9e21efe7fe5b90708f0bd3c70b827c40",
+ "winners": [
+  "S30",
+  "S29"
+ ],
+ "scores": [
+  {
+   "candidate_id": "S30",
+   "digest": "c698904defdb538df03a1a85831513ce9b4d11460bb44551b8da0c6b548df0f6",
+   "score": 5.941447784657987,
+   "by_scenario_and_rtt": {
+    "big_file": 2.452,
+    "grep": 8.844,
+    "rtt1": 4.126,
+    "rtt20": 6.52,
+    "rtt200": 6.591,
+    "rtt80": 7.029,
+    "session": 5.007,
+    "small_reads": 2.167,
+    "walk": 110.266,
+    "writes": 1.696
+   }
+  },
+  {
+   "candidate_id": "S29",
+   "digest": "a859958d6278e3034a29637de4a473276fc5d4330e535ffed3c388fed0ba14d1",
+   "score": 5.4630031603656715,
+   "by_scenario_and_rtt": {
+    "big_file": 2.214,
+    "grep": 8.42,
+    "rtt1": 3.477,
+    "rtt20": 6.028,
+    "rtt200": 6.377,
+    "rtt80": 6.664,
+    "session": 4.803,
+    "small_reads": 2.067,
+    "walk": 87.498,
+    "writes": 1.641
+   }
+  },
+  {
+   "candidate_id": "S23",
+   "digest": "5808406a4b09399edb8c04cfcceaebf71baf8c09bf9033862e83fdc37f44da51",
+   "score": 5.113070934156702,
+   "by_scenario_and_rtt": {
+    "big_file": 2.232,
+    "grep": 8.476,
+    "rtt1": 3.355,
+    "rtt20": 5.599,
+    "rtt200": 5.897,
+    "rtt80": 6.171,
+    "session": 4.224,
+    "small_reads": 2.063,
+    "walk": 90.872,
+    "writes": 1.193
+   }
+  },
+  {
+   "candidate_id": "S15",
+   "digest": "1903bb697e10635ba57febfd7fc22855f0f77d94898bae09beaed826314c05e1",
+   "score": 2.966221170356946,
+   "by_scenario_and_rtt": {
+    "big_file": 1.003,
+    "grep": 2.913,
+    "rtt1": 1.985,
+    "rtt20": 3.2,
+    "rtt200": 3.513,
+    "rtt80": 3.469,
+    "session": 3.12,
+    "small_reads": 1.311,
+    "walk": 58.361,
+    "writes": 0.977
+   }
+  }
+ ],
+ "note": "Сводка по примерам private из деталей private-серии оценщика. Балл группы это среднее геометрическое ускорение по ее примерам. Классический протокол на этом же private дал 1,856, см. results/main/private.json"
+}

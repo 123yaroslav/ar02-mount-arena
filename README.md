@@ -29,7 +29,7 @@ Baseline, классический протокол и решения основ
 
 Вторая кампания `ar02-repeat-20261118` прошла 18-19.11.2026 в тех же условиях, это контроль разброса между запусками. 30 решений за 10,5 часа, 5,15 $. AUC по public 126,70, лучший public 7,04, private победителя S25 6,87. Арена снова нашла снимок дерева с уведомлениями и сжатие, но не крупные пачки чтений. Зато она сама нашла отложенную запись, которую первая кампания пропустила. Разбор в [evolution.md](docs/evolution.md#вторая-кампания), выгрузки в [results/repeat](results/repeat), кампания в [case/campaigns/ar02-repeat-20261118](case/campaigns/ar02-repeat-20261118).
 
-Третья кампания `ar02-shift-20261119` это бонус B-5.3. Она стартует от классического протокола и ищет на новом train с другим сидом, public, private и метрика прежние. Кампания идет с 19.11.2026, условия в [evolution.md](docs/evolution.md#третья-кампания).
+Третья кампания `ar02-shift-20261119` это бонус B-5.3. Она стартует от классического протокола и ищет на новом train с другим сидом, public, private и метрика прежние. Прошла 19-20.11.2026, 30 решений за 8,5 часа в двух запусках. AUC по public 99,93, лучший public 5,15, private победителя S30 5,94. Описание всего дерева с уведомлениями она не нашла и развивала сверку версий, которую дал старт. Разбор в [evolution.md](docs/evolution.md#третья-кампания), выгрузки и сравнение трех кривых в [results/shift](results/shift), кампания в [case/campaigns/ar02-shift-20261119](case/campaigns/ar02-shift-20261119).
 
 ## Как это устроено
 
@@ -45,12 +45,17 @@ docs/adr/           решения по методологии, метрике, 
 docs/evolution.md   разбор эволюции
 docs/solution.md    устройство S24, абляция, проверка на Linux, что арена не нашла
 docs/talk.md        план рассказа
+docs/cp2-answers.md ответы на вопросы ЧП2 и что изменилось с ЧП1
+docs/talk-final.md  текст выступления на финальной защите по слайдам
 results/            результаты оценок, журнал проверочной кампании, проверки (шум, абляция, контейнер)
 scripts/            сбор статистики репозиториев, оценка кандидата, проверка области изменений
 skill/              навык workdir-mount: CLI serve, mount и bench, тесты, проверка агентом
 scripts/linux_check проверка навыка на Linux с FUSE и tc netem в Docker
+scripts/wan_check   проверка навыка между настоящими машинами по интернету
 results/skill       проверка навыка агентом Hermes, трасса операций агента и ее проигрыш в симуляторе
 results/repeat      вторая кампания, выгрузка журнала, кривые, private и сравнение с первой
+results/shift       третья кампания, кривая, private, учет токенов и сравнение трех кампаний
+results/wan         замеры по интернету, сервер в Европе 176 мс и в США 360 мс
 ```
 
 Один экземпляр это дерево файлов, сценарий агента и профиль сети. Деревья генерируются по распределениям, снятым с 64 открытых репозиториев GitHub на 8 языках. Сценариев шесть. Это обход дерева, grep, чтение групп соседних файлов, большой файл, серия записей и смешанная сессия с паузами LLM и правками пользователя. Профилей восемь, это RTT 1, 20, 80 и 200 мс при потерях 0 и 1%.
@@ -75,6 +80,8 @@ uv run python scripts/ablation_s24.py --out results/checks/ablation-s24.json    
 scripts/linux_check/run.sh results/linux/check-t03.jsonl t03 "s24 s24wb baseline" "1 20 80 200"   # нужен Docker
 RATE=5mbit LOSS=1 scripts/linux_check/run.sh results/linux/check-t03-slow-lease.jsonl t03 "s24 s24wb" "100"   # медленный канал
 scripts/linux_check/outage.sh results/linux/outage.jsonl "s24 s24wb" 30 && python3 scripts/linux_check/outage_summary.py results/linux/outage.jsonl   # полный обрыв
+uv run python scripts/wan_check/bench.py --server IP:PORT --protocol s24wb --token-file token --site eu --out results/wan/wan.jsonl   # по интернету, serve на сервере
+uv run python scripts/wan_check/summary.py results/wan/wan.jsonl
 uv run --with pytest pytest skill/tests -q                                                      # навык по TCP на диске, обрыв связи, аренда свежести и предел памяти, 17 тестов
 AR02_PROTOCOL=s24wb uv run --with pytest pytest skill/tests -q                                  # то же для отложенной записи
 skill/tests/agent/run_agent.sh results/skill/agent-check.jsonl                                  # агент Hermes, нужны Docker и ключ OpenRouter
@@ -82,6 +89,7 @@ uv run python scripts/replay_agent_trace.py results/skill/agent-logs/mount-trace
 uv run python scripts/campaign_report.py --export results/main/export.json --curve results/main/curve-public.json --out results/main --train-data case/dataset/train.jsonl
 uv run python scripts/campaign_report.py --export results/repeat/export.json --curve results/repeat/curve-public.json --out results/repeat --train-data case/dataset/train.jsonl
 uv run python scripts/compare_campaigns.py --curve "первая кампания=results/main/curve-public.json" --curve "повтор=results/repeat/curve-public.json" --out results/repeat/compare.png
+cd scripts && uv run python compare_campaigns.py --curve "основная=../results/main/curve-public.json" --curve "повтор=../results/repeat/curve-public.json" --curve "третья=../results/shift/curve-public.json" --out ../results/shift/compare.png
 uv run python scripts/collect_repo_stats.py --per-language 8 --out mountsim/data/repo_stats.json   # нужен gh
 ```
 

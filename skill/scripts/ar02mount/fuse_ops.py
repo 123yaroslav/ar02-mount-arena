@@ -134,11 +134,15 @@ class MountOps(Operations):
     def mknod(self, path, mode, dev):
         raise FuseOSError(errno.EACCES)
 
-    # Записи у S24 синхронные, к ответу на write байты уже на диске пользователя.
+    # У S24 записи синхронные, к ответу на write байты уже на диске пользователя. У s24wb
+    # close не ждет доставки, запись и так дойдет за 1 с и лежит в журнале. А fsync ждет,
+    # пока сервер подтвердит все отложенные записи, так программа знает, что байты у
+    # пользователя. Во время обрыва fsync ждет связи не дольше --op-timeout, потом EIO.
     def flush(self, path, fh):
         return 0
 
     def fsync(self, path, datasync, fh):
+        self._call(op="flush")
         return 0
 
     def release(self, path, fh):
