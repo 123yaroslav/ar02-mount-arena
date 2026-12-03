@@ -18,18 +18,43 @@ LLM-агент работает в удаленной песочнице, а п�
 | S24, победитель основной кампании | 9,69 | 11,18 | 9,87 |
 | S26, второй победитель | 9,72 | 11,24 | 9,34 |
 | S25, победитель второй кампании | 6,23 | 7,04 | 6,87 |
+| S30, победитель третьей кампании, старт от классического протокола | 5,04 на своем train | 5,15 | 5,94 |
+| S29, второй победитель третьей кампании | 4,98 на своем train | 5,08 | 5,46 |
 
-Baseline, классический протокол и решения основной кампании мерил оценщик арены в условиях кампании, кандидатов r1 мерил я до арены. Разница S24 и S26 на private почти вся в процессорном шуме на сценарии walk, разбор в [evolution.md](docs/evolution.md#переобучение-и-шум).
+Baseline, классический протокол и решения трех кампаний мерил оценщик арены в условиях кампании, кандидатов r1 мерил я до арены. У третьей кампании другой train с сидом 20261119, поэтому ее train с остальными не сравнить, public и private общие для всех. Разница S24 и S26 на private почти вся в процессорном шуме на сценарии walk, разбор в [evolution.md](docs/evolution.md#переобучение-и-шум).
 
 Цифры для симулятора v2 при 9 параллельных прогонах на одной машине. При тех же условиях повтор меняет итог на 0,1-0,8%. Смена параллельности сдвигает тяжелых по CPU кандидатов до 10%, поэтому условия замера зафиксированы, а для r1, чьи первые замеры шли при разной загрузке, дан диапазон ([ADR-0009](docs/adr/0009-cpu-time.md)). Версию v2 я сделал после проверочной кампании на Opus. Ее лучшие кандидаты опирались на детерминированную сеть и общие часы клиента и сервера, а генератор текста повторял строки чаще настоящего кода, подробности в [evolution.md](docs/evolution.md), [ADR-0007](docs/adr/0007-jitter-and-clocks.md) и [ADR-0008](docs/adr/0008-text-realism.md).
 
 Основная кампания прошла на арене 12-13.11.2026, 30 решений за 15 часов, около 3,2 $ на модель. AUC по public 236,32, кривая и родословная в [results/main](results/main). Условия, подготовка, доска исследователя и снимки финалистов в [case/campaigns/ar02-main-20261112](case/campaigns/ar02-main-20261112), установка описана в [ADR-0011](docs/adr/0011-arena-deployment.md).
 
-После кампании я разобрал S24 и проверил его вне симулятора ([solution.md](docs/solution.md)). Абляция показала, что балл держат снимок дерева, пачки с предвыборкой и сжатие. На Linux с настоящим FUSE и задержкой через `tc netem` чтение подтвердилось, find быстрее baseline в 49-2500 раз, grep в 7-37 раз. Запись через FUSE у S24 не ускоряется вовсе. Арена пропустила отложенную запись, исследователь счел ее невозможной. Мой вариант S24 с ней дает на train около 11,4 и пишет через FUSE в 17-26 раз быстрее S24. На private он не мерился. Решение упаковано в навык [skill/](skill) с командами serve, mount и bench. Агент Hermes на DeepSeek V4.1 Flash решил с навыком обе тестовые задачи за 0,005 $. Трасса его операций через монтирование показала, что настоящий агент почти только спрашивает о файлах, 97% из 68 899 операций. Проигранная в симуляторе при RTT 80 мс, она дает S24 в 883 раза быстрее baseline и в 3,8 раза быстрее классического протокола. В навык добавлено переподключение после обрыва связи, в симуляторе обрывов нет. Проверка полным обрывом на Linux показала, что клиент 18 с отдавал из буфера уже измененный файл, пока TCP не заметил обрыв. Аренда свежести через ping и pong убрала это. Еще в навыке есть предел памяти на прочитанные файлы.
+После кампании я разобрал S24 и проверил его вне симулятора ([solution.md](docs/solution.md)). Абляция показала, что балл держат снимок дерева, пачки с предвыборкой и сжатие. На Linux с настоящим FUSE и задержкой через `tc netem` чтение подтвердилось, find быстрее baseline в 49-2500 раз, grep в 7-37 раз, среднее геометрическое по всем 20 замерам 11,3. Запись через FUSE у S24 не ускоряется вовсе. Арена пропустила отложенную запись, исследователь счел ее невозможной. Мой вариант S24 с ней дает на train около 11,4 и пишет через FUSE в 17-26 раз быстрее S24. На private он не мерился. Решение упаковано в навык [skill/](skill) с командами serve, mount и bench. Агент Hermes на DeepSeek V4.1 Flash решил с навыком обе тестовые задачи за 0,005 $. 03.12 я повторил ее на текущей версии с s24wb по умолчанию, обе задачи снова решены, [agent-0312](results/skill/agent-0312). Трасса его операций через монтирование показала, что настоящий агент почти только спрашивает о файлах, 97% из 68 899 операций. Проигранная в симуляторе при RTT 80 мс, она дает S24 в 883 раза быстрее baseline и в 3,8 раза быстрее классического протокола. В навык добавлено переподключение после обрыва связи, в симуляторе обрывов нет. Проверка полным обрывом на Linux показала, что клиент 18 с отдавал из буфера уже измененный файл, пока TCP не заметил обрыв. Аренда свежести через ping и pong убрала это. Еще в навыке есть предел памяти на прочитанные файлы. 03.12 навык проверен по настоящему интернету. `serve` работал на арендованных серверах в Европе и в США, мост на ноутбуке. Вариант с отложенной записью быстрее протокола без памяти в 9,9 раза при задержке 176 мс и в 10,6 раза при 360 мс, S24 в 6,3 и 7,7 раза, вывод везде совпал с локальной копией ([solution.md](docs/solution.md#по-настоящему-интернету), [results/wan](results/wan/summary.json)).
 
 Вторая кампания `ar02-repeat-20261118` прошла 18-19.11.2026 в тех же условиях, это контроль разброса между запусками. 30 решений за 10,5 часа, 5,15 $. AUC по public 126,70, лучший public 7,04, private победителя S25 6,87. Арена снова нашла снимок дерева с уведомлениями и сжатие, но не крупные пачки чтений. Зато она сама нашла отложенную запись, которую первая кампания пропустила. Разбор в [evolution.md](docs/evolution.md#вторая-кампания), выгрузки в [results/repeat](results/repeat), кампания в [case/campaigns/ar02-repeat-20261118](case/campaigns/ar02-repeat-20261118).
 
 Третья кампания `ar02-shift-20261119` это бонус B-5.3. Она стартует от классического протокола и ищет на новом train с другим сидом, public, private и метрика прежние. Прошла 19-20.11.2026, 30 решений за 8,5 часа в двух запусках. AUC по public 99,93, лучший public 5,15, private победителя S30 5,94. Описание всего дерева с уведомлениями она не нашла и развивала сверку версий, которую дал старт. Разбор в [evolution.md](docs/evolution.md#третья-кампания), выгрузки и сравнение трех кривых в [results/shift](results/shift), кампания в [case/campaigns/ar02-shift-20261119](case/campaigns/ar02-shift-20261119).
+
+## Материалы по требованиям курса
+
+Где лежит ответ на каждый пункт задания B. Статус по чекпоинтам в [checkpoints.md](docs/checkpoints.md), ответы на вопросы ЧП2 простыми словами в [cp2-answers.md](docs/cp2-answers.md).
+
+| Пункт | Что требуется | Где |
+|---|---|---|
+| B-0 | своя установка арены, методология арены | [ADR-0011](docs/adr/0011-arena-deployment.md), [отличия от арены](docs/arena.md#отличия-моей-установки-от-арены), скрипты оператора в [deploy/](case/campaigns/ar02-main-20261112/deploy). Вклада в арену нет, предложения в [cp2-answers.md](docs/cp2-answers.md#34-что-предлагаю-изменить) |
+| B-1 | тема и согласование | AR-02 из реестра, исключение согласовано с kudep 05.11.2026 |
+| B-2 | обзор домена и baseline | [domain.md](docs/domain.md), [baseline](case/ways/baseline), [классический протокол](case/ways/classic) |
+| B-3 | понимание арены и smoke | [arena.md](docs/arena.md), [smoke](docs/arena.md#smoke-проверки-арены) |
+| B-4 | кейс, данные, метрика, тесты, лимит, подготовка | [case/README.md](case/README.md), [данные](case/dataset/README.md), [ADR-0004](docs/adr/0004-split.md), [metric/](case/metric), [тесты с жуликами](case/metric/tests), [campaign.md](case/campaigns/ar02-main-20261112/campaign.md), [preparation.md](case/campaigns/ar02-main-20261112/preparation.md) |
+| B-5.1, B-5.2 | полная кампания и журнал целиком | [ar02-main-20261112](case/campaigns/ar02-main-20261112), выгрузки журналов всех трех кампаний [основной](results/main/export.json), [повтора](results/repeat/export.json) и [третьей](results/shift/export.json) |
+| B-5.3 | кампания с измененными условиями | [ar02-shift-20261119](case/campaigns/ar02-shift-20261119), [разбор](docs/evolution.md#третья-кампания), повтор как контроль разброса в [ar02-repeat-20261118](case/campaigns/ar02-repeat-20261118) |
+| B-6.1 | кривая, AUC, родословная | [кривая](results/main/curve.png), [родословная](results/main/lineage.png), [разбор](docs/evolution.md#кривая-и-auc-1), сравнение трех кривых в [compare.png](results/shift/compare.png), родословные [повтора](results/repeat/lineage.png) и [третьей кампании](results/shift/lineage.png) |
+| B-6.2 | главные мутации и тупики | [evolution.md](docs/evolution.md#родословная), [нули на public](docs/evolution.md#нули-на-public) |
+| B-6.3 | сопоставление с доменом | [evolution.md](docs/evolution.md#сопоставление-с-доменом) |
+| B-6.4 | вклад компонентов | [абляция S24](docs/solution.md#вклад-частей), [ablation-s24.json](results/checks/ablation-s24.json) |
+| B-6.5 | переобучение, train, public и private | [evolution.md](docs/evolution.md#переобучение-и-шум), [свежие деревья](results/checks/fresh-trees.json) |
+| B-6.6 | результат на private | [evolution.md](docs/evolution.md#private), [private.json](results/main/private.json), таблица выше |
+| B-7 | экспертиза | [solution.md](docs/solution.md), проверка [на Linux](docs/solution.md#на-настоящем-linux), [по интернету](docs/solution.md#по-настоящему-интернету) и [нагрузкой агента](docs/solution.md#нагрузка-настоящего-агента) |
+| B-8 | навык и проверка агентом | [SKILL.md](skill/SKILL.md), [requirements.txt](skill/requirements.txt), [тесты и задачи для агента](skill/tests/README.md), [результат агента](results/skill/agent-check.jsonl) |
+| B-9 | рассказ | [слайды](docs/slides-final.pdf), [текст выступления](docs/talk-final.md), [план и вопросы](docs/talk.md) |
 
 ## Как это устроено
 
@@ -46,6 +71,8 @@ docs/evolution.md   разбор эволюции
 docs/solution.md    устройство S24, абляция, проверка на Linux, что арена не нашла
 docs/talk.md        план рассказа
 docs/cp2-answers.md ответы на вопросы ЧП2 и что изменилось с ЧП1
+docs/checkpoints.md статус по чекпоинтам и финальной защите
+docs/slides-final.pdf слайды финальной защиты
 docs/talk-final.md  текст выступления на финальной защите по слайдам
 results/            результаты оценок, журнал проверочной кампании, проверки (шум, абляция, контейнер)
 scripts/            сбор статистики репозиториев, оценка кандидата, проверка области изменений
@@ -54,7 +81,7 @@ scripts/linux_check проверка навыка на Linux с FUSE и tc netem
 scripts/wan_check   проверка навыка между настоящими машинами по интернету
 results/skill       проверка навыка агентом Hermes, трасса операций агента и ее проигрыш в симуляторе
 results/repeat      вторая кампания, выгрузка журнала, кривые, private и сравнение с первой
-results/shift       третья кампания, кривая, private, учет токенов и сравнение трех кампаний
+results/shift       третья кампания, выгрузка журнала, кривая, родословная, private, учет токенов и сравнение трех кампаний
 results/wan         замеры по интернету, сервер в Европе 176 мс и в США 360 мс
 ```
 
@@ -77,19 +104,22 @@ uv run python scripts/plot_validation.py results/validation-opus/journal.jsonl -
 uv run python scripts/plot_ablation.py results/checks/ablation.jsonl --out results/figures/ablation_r1c1.png
 uv run python scripts/check_candidate.py case/ways/<кандидат>
 uv run python scripts/ablation_s24.py --out results/checks/ablation-s24.json                 # абляция S24 на train
+uv run python case/dataset/generate.py --split train --seed 20261115 --trees 16 --reference --jobs 9 --out /tmp/fresh16.jsonl   # 16 свежих деревьев
+uv run python scripts/ablation_s24.py --data /tmp/fresh16.jsonl --only full,writeback,classic --out results/checks/fresh-trees.json   # S24, s24wb и классический на них
 scripts/linux_check/run.sh results/linux/check-t03.jsonl t03 "s24 s24wb baseline" "1 20 80 200"   # нужен Docker
 RATE=5mbit LOSS=1 scripts/linux_check/run.sh results/linux/check-t03-slow-lease.jsonl t03 "s24 s24wb" "100"   # медленный канал
 scripts/linux_check/outage.sh results/linux/outage.jsonl "s24 s24wb" 30 && python3 scripts/linux_check/outage_summary.py results/linux/outage.jsonl   # полный обрыв
 uv run python scripts/wan_check/bench.py --server IP:PORT --protocol s24wb --token-file token --site eu --out results/wan/wan.jsonl   # по интернету, serve на сервере
-uv run python scripts/wan_check/summary.py results/wan/wan.jsonl
-uv run --with pytest pytest skill/tests -q                                                      # навык по TCP на диске, обрыв связи, аренда свежести и предел памяти, 17 тестов
-AR02_PROTOCOL=s24wb uv run --with pytest pytest skill/tests -q                                  # то же для отложенной записи
+uv run python scripts/wan_check/summary.py results/wan/wan.jsonl results/wan/summary.json > results/wan/summary.txt
+uv run --with pytest pytest skill/tests -q                                                      # навык на S24 по TCP на диске, обрыв связи, аренда свежести, предел памяти и журнал записей, 23 теста и 1 пропуск
+AR02_PROTOCOL=s24wb uv run --with pytest pytest skill/tests -q                                  # то же для s24wb, протокола по умолчанию, 25 тестов
 skill/tests/agent/run_agent.sh results/skill/agent-check.jsonl                                  # агент Hermes, нужны Docker и ключ OpenRouter
 uv run python scripts/replay_agent_trace.py results/skill/agent-logs/mount-trace.jsonl results/skill/replay.json
 uv run python scripts/campaign_report.py --export results/main/export.json --curve results/main/curve-public.json --out results/main --train-data case/dataset/train.jsonl
 uv run python scripts/campaign_report.py --export results/repeat/export.json --curve results/repeat/curve-public.json --out results/repeat --train-data case/dataset/train.jsonl
 uv run python scripts/compare_campaigns.py --curve "первая кампания=results/main/curve-public.json" --curve "повтор=results/repeat/curve-public.json" --out results/repeat/compare.png
 cd scripts && uv run python compare_campaigns.py --curve "основная=../results/main/curve-public.json" --curve "повтор=../results/repeat/curve-public.json" --curve "третья=../results/shift/curve-public.json" --out ../results/shift/compare.png
+uv run python scripts/campaign_report.py --export results/shift/export.json --curve results/shift/curve-public.json --out /tmp/shift --train-dataset ar02-v2-train-b   # lineage.png третьей кампании
 uv run python scripts/collect_repo_stats.py --per-language 8 --out mountsim/data/repo_stats.json   # нужен gh
 ```
 

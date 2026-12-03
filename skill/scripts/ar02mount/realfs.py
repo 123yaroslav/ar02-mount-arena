@@ -10,6 +10,15 @@ Watcher сообщает серверу о правках пользовател
 его родителя вместе с сессией, которая ее сделала. Событие, после которого состояние
 совпадает с запомненным, этой сессии не шлется. Другим сессиям оно шлется, для них
 это чужая правка.
+
+Сверка версии для каждой мутации. Перед мутацией сессии сервер ставит guard, функцию,
+которая по пути отвечает, менял ли человек этот путь после правок, известных мосту.
+Если менял, запись, усечение и создание файла уходят в копию рядом
+<имя>.agent-conflict-<время>, а unlink, rename, mkdir и rmdir пропускаются. Так запись
+агента, которая застряла в TCP на время короткой заминки связи и пришла позже правки
+человека, его файл не затирает. Следующие записи той же сессии в этот путь идут в ту же
+копию, пока они приходят чаще чем раз в DIVERT_HOLD секунд. Новое создание или усечение
+до нуля, когда мост уже видел правку человека, снова пишет в сам файл.
 """
 
 from __future__ import annotations
@@ -61,6 +70,9 @@ class RealFS:
         self.read_only = read_only
         self.own: dict[str, tuple] = {}
         self.writer = None  # сессия, чья мутация сейчас выполняется
+        self.guard: Callable[[str], bool] | None = None  # человек менял путь после правок, известных мосту
+        self.diverted: dict[tuple, tuple[str, float]] = {}  # (сессия, путь) -> (копия, время)
+        self.on_divert: Callable[[str, str | None, str], None] | None = None
         self.lock = threading.Lock()
 
     # --- пути -----------------------------------------------------------
@@ -115,6 +127,57 @@ class RealFS:
             raise FSError(_code(e)) from None
 
     # --- изменения ------------------------------------------------------
+    DIVERT_HOLD = 2.0
+
+    def _divert(self, op: dict) -> bool:
+        """True, если мутация ушла в копию рядом или пропущена из-за правки человека."""
+        if self.guard is None and not self.diverted:
+            return False
+        kind, path = op["op"], op["path"]
+        paths = [path] + ([op["dst"]] if op.get("dst") else [])
+        hit = self.guard is not None and any(self.guard(p) for p in paths)
+        key = (self.writer, path)
+        held = self.diverted.get(key)
+        now = time.monotonic()
+        if held is not None and now - held[1] > self.DIVERT_HOLD:
+            del self.diverted[key]
+            held = None
+        content = kind in ("create", "write", "truncate")
+        if not hit:
+            if held is None:
+                return False
+            if not content or kind == "create" or (kind == "truncate" and int(op.get("size", 1)) == 0):
+                del self.diverted[key]  # мост уже видел правку человека и пишет файл заново
+                return False
+        if not content:
+            log.warning("человек менял %s, %s агента пропущен", ", ".join(paths), kind)
+            if self.on_divert is not None:
+                self.on_divert(path, None, kind)
+            return True
+        if held is None:
+            saved = self.save_conflict(path, [op])
+            if saved is None:
+                return False
+            self.diverted[key] = (saved, now)
+            log.warning("человек менял %s, версия агента в %s", path, saved)
+            if self.on_divert is not None:
+                self.on_divert(path, saved, kind)
+            return True
+        copy = self._abs(held[0], allow_missing=True)
+        try:
+            if kind == "create":
+                open(copy, "wb").close()
+            elif kind == "truncate":
+                os.truncate(copy, int(op["size"]))
+            else:
+                with open(copy, "r+b") as f:
+                    f.seek(int(op["offset"]))
+                    f.write(op.get("data", b""))
+        except OSError as e:
+            raise FSError(_code(e)) from None
+        self.diverted[key] = (held[0], now)
+        return True
+
     def _mutate(self, paths: list[str], action: Callable[[], None]) -> None:
         self._writable()
         try:
@@ -130,11 +193,16 @@ class RealFS:
         p = self._abs(path, allow_missing=True)
         if os.path.isdir(p):
             raise FSError("EISDIR")
+        if self._divert({"op": "create", "path": path}):
+            return
         self._mutate([path], lambda: open(p, "wb").close())
 
     def write(self, path: str, offset: int, data: bytes) -> None:
         if offset < 0:
             raise FSError("EINVAL")
+        self._abs(path, allow_missing=True)  # проверка пути до сверки, файла может уже не быть
+        if self._divert({"op": "write", "path": path, "offset": offset, "data": data}):
+            return
         p = self._abs(path)
 
         def act() -> None:
@@ -147,26 +215,37 @@ class RealFS:
     def truncate(self, path: str, size: int) -> None:
         if size < 0:
             raise FSError("EINVAL")
+        self._abs(path, allow_missing=True)
+        if self._divert({"op": "truncate", "path": path, "size": size}):
+            return
         p = self._abs(path)
         self._mutate([path], lambda: os.truncate(p, size))
 
     def mkdir(self, path: str) -> None:
         p = self._abs(path, allow_missing=True)
+        if self._divert({"op": "mkdir", "path": path}):
+            return
         self._mutate([path], lambda: os.mkdir(p))
 
     def unlink(self, path: str) -> None:
         p = self._abs(path)
         if os.path.isdir(p):
             raise FSError("EISDIR")
+        if self._divert({"op": "unlink", "path": path}):
+            return
         self._mutate([path], lambda: os.unlink(p))
 
     def rmdir(self, path: str) -> None:
         p = self._abs(path)
+        if self._divert({"op": "rmdir", "path": path}):
+            return
         self._mutate([path], lambda: os.rmdir(p))
 
     def rename(self, src: str, dst: str) -> None:
         a = self._abs(src)
         b = self._abs(dst, allow_missing=True)
+        if self._divert({"op": "rename", "path": src, "dst": dst}):
+            return
         self._mutate([src, dst], lambda: os.replace(a, b))
 
     # --- состояние для отсева своих событий ----------------------------
@@ -246,16 +325,29 @@ class RealFS:
 
 
 class PollWatcher:
-    """Опрос дерева раз в interval секунд. Запасной вариант без внешних пакетов."""
+    """Опрос дерева раз в interval секунд. Запасной вариант без внешних пакетов.
+
+    Правка видна опросу не позже чем через interval плюс два обхода дерева, если она
+    случилась во время обхода после того, как он прошел этот файл. max_delay это оценка
+    этой задержки по самому долгому обходу, ее сервер сообщает мосту, и мост укорачивает
+    аренду свежести.
+    """
 
     def __init__(self, root: str, callback: Callable[[str], None], interval: float = 0.2) -> None:
         self.root = root
         self.callback = callback
         self.interval = interval
+        self.scan_seconds = 0.0
         self.stopped = threading.Event()
         self.thread = threading.Thread(target=self._run, daemon=True)
+        self.prev = self._scan()
+
+    @property
+    def max_delay(self) -> float:
+        return self.interval + 2 * self.scan_seconds
 
     def _scan(self) -> dict[str, tuple]:
+        t0 = time.monotonic()
         out: dict[str, tuple] = {}
         stack = [""]
         while stack:
@@ -273,10 +365,11 @@ class PollWatcher:
                 out[path] = (st.S_IFMT(info.st_mode), info.st_size, info.st_mtime_ns)
                 if e.is_dir(follow_symlinks=False):
                     stack.append(path)
+        self.scan_seconds = max(self.scan_seconds, time.monotonic() - t0)
         return out
 
     def _run(self) -> None:
-        prev = self._scan()
+        prev = self.prev
         while not self.stopped.wait(self.interval):
             cur = self._scan()
             for path in set(prev) | set(cur):
@@ -293,6 +386,8 @@ class PollWatcher:
 
 class WatchdogWatcher:
     """inotify на Linux, FSEvents на macOS, ReadDirectoryChangesW на Windows."""
+
+    max_delay = 0.05  # события приходят за миллисекунды, 0,05 с это запас
 
     def __init__(self, root: str, callback: Callable[[str], None]) -> None:
         from watchdog.events import FileSystemEventHandler

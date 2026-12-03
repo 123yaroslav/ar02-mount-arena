@@ -24,7 +24,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 from test_reconnect import PROTO, Proxy, read  # noqa: E402
 
 from ar02mount.journal import encode  # noqa: E402
-from ar02mount.realfs import wait_until  # noqa: E402
+from ar02mount.realfs import FSError, wait_until  # noqa: E402
 from ar02mount.session import Bridge, ServeSession  # noqa: E402
 
 TOKEN = b"secret"
@@ -145,6 +145,42 @@ def test_replay_keeps_user_edit_and_saves_agent_copy(world):
     assert wait_until(lambda: read(b, "pkg/b.py") == b"user\n", timeout=10, step=0.1)
 
 
+def test_stalled_write_does_not_overwrite_user_edit(world):
+    """Связь замерла на секунду без обрыва, как на conflict.sh под Linux.
+
+    Запись агента ждет в TCP, человек тем временем правит тот же файл, потом запись
+    доходит по старому соединению. Мост не переподключался, досылки не было, поэтому
+    сверку делает сервер по base. Файл человека цел, версия агента лежит рядом.
+    """
+    root, _server, proxy, bridge, _jpath = world
+    b = bridge()
+    assert read(b, "pkg/b.py") == b"old\n"
+    # аренда свежая, иначе запись ждала бы pong и ушла бы уже с новым base
+    assert wait_until(lambda: b.lease_until - b.loop.now() > 0.4, timeout=5, step=0.01)
+    proxy.stalled = True
+    result: dict = {}
+    t = threading.Thread(target=lambda: result.update(
+        b.call({"op": "write", "path": "pkg/b.py", "offset": 0, "data": b"agent-b\n"})), daemon=True)
+    t.start()
+    time.sleep(0.2)
+    (root / "pkg" / "b.py").write_text("user\n")
+    time.sleep(0.8)  # watcher опросом раз в 0,2 с
+    assert b.connected.is_set(), "заминка короче SILENCE, мост не переподключается"
+    proxy.stalled = False
+    t.join(10)
+    assert result.get("ok"), result
+    assert wait_until(lambda: len(list((root / "pkg").glob("b.py.agent-conflict-*"))) == 1, timeout=10, step=0.05)
+    copy = next((root / "pkg").glob("b.py.agent-conflict-*"))
+    assert copy.read_bytes() == b"agent-b\n"
+    assert (root / "pkg" / "b.py").read_bytes() == b"user\n", "правка человека не должна затираться"
+    assert wait_until(lambda: b.stats()["conflicts"] >= 1, timeout=5, step=0.05)
+    assert b.conflict_files == [f"pkg/{copy.name}"]
+    assert wait_until(lambda: read(b, "pkg/b.py") == b"user\n", timeout=10, step=0.1)
+    # мост уже видел правку человека, новая запись идет в сам файл
+    assert b.call({"op": "write", "path": "pkg/a.py", "offset": 0, "data": b"v2\n"}).get("ok")
+    assert wait_until(lambda: (root / "pkg" / "a.py").read_bytes() == b"v2\n", timeout=10, step=0.05)
+
+
 def test_journal_empty_after_normal_delivery(world):
     root, _server, _proxy, bridge, jpath = world
     b = bridge(journal=str(jpath))
@@ -161,3 +197,39 @@ def test_journal_lines_are_json(world):
     row = json.loads(encode({"op": "write", "path": "x", "offset": 3, "data": b"\x00\xff",
                              "_base": [server.inst, 0], "_jid": 7}))
     assert row["data_b64"] == "AP8=" and row["_jid"] == 7 and "data" not in row
+
+
+@pytest.mark.skipif(PROTO != "s24wb", reason="отложенная запись есть только у s24wb")
+def test_rejected_deferred_write_fails_fsync(world, monkeypatch):
+    """Сервер отказал в отложенной записи. Агент уже получил ok, но flush, то есть fsync,
+    получает EIO, мост считает отказ, а следующий flush снова проходит."""
+    root, server, _proxy, bridge, _journal = world
+    real_write = server.fs.write
+
+    def full_disk(path, offset, data):
+        if path == "pkg/full.py":
+            raise FSError("ENOSPC")
+        return real_write(path, offset, data)
+
+    monkeypatch.setattr(server.fs, "write", full_disk)
+    b = bridge()
+    assert b.call({"op": "create", "path": "pkg/full.py"})["ok"]
+    assert b.call({"op": "write", "path": "pkg/full.py", "offset": 0, "data": b"lost\n"})["ok"]
+    assert b.call({"op": "flush"}) == {"ok": False, "error": "EIO"}
+    assert b.stats()["failed_deliveries"] == 1
+    assert b.call({"op": "flush"})["ok"]
+    assert b.call({"op": "write", "path": "pkg/a.py", "offset": 0, "data": b"v2\n"})["ok"]
+    assert b.call({"op": "flush"})["ok"]
+    assert (root / "pkg" / "a.py").read_text() == "v2\n"
+
+
+def test_poll_watcher_shortens_lease(world):
+    """serve без watchdog замечает правку только на следующем опросе. Он сообщает эту
+    задержку в hello, и мост укорачивает аренду, чтобы правка уложилась в 1 с."""
+    _root, server, _proxy, bridge, _journal = world
+    b = bridge()
+    delay = server.watcher.max_delay
+    assert delay >= 0.2
+    assert b.lease_window < b.LEASE
+    assert abs(b.lease_window - (0.95 - delay)) < 0.02
+    assert b.lease_window >= b.MIN_LEASE

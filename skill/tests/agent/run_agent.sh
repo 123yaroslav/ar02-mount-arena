@@ -12,7 +12,9 @@ OUT="$1"
 ROOT="$(cd "$(dirname "$0")/../../.." && pwd)"
 KEY="${KEY_FILE:-$HOME/.ar02/openrouter.key}"
 NET=ar02m-net
-TMP=$(mktemp -d)
+# Токен монтируется в контейнер из TMPDIR. Colima на macOS видит только домашнюю папку,
+# тогда запускайте с TMPDIR=$HOME/<папка>. Без шаблона mktemp на macOS TMPDIR не смотрит.
+TMP=$(mktemp -d "${TMPDIR:-/tmp}/ar02a.XXXXXX")
 trap 'rm -rf "$TMP"; docker rm -f ar02a-server ar02a-agent >/dev/null 2>&1 || true' EXIT
 umask 077
 head -c 24 /dev/urandom | base64 > "$TMP/token"
@@ -31,7 +33,13 @@ docker run -d --name ar02a-agent --network "$NET" --cap-add SYS_ADMIN --device /
   --security-opt apparmor=unconfined -v "$TMP/token:/root/.ar02mount-token:ro" \
   -e AR02MOUNT_TRACE=/tmp/mount-trace.jsonl -e HERMES_ALLOW_ROOT_GATEWAY=1 \
   -v "$KEY:/run/secrets/openrouter.key:ro" ar02-agent:local sleep infinity >/dev/null
-until docker exec ar02a-server test -s /tmp/made.json 2>/dev/null; do sleep 0.5; done
+until docker exec ar02a-server test -s /tmp/made.json 2>/dev/null; do
+  if [ "$(docker inspect -f '{{.State.Running}}' ar02a-server)" != true ]; then
+    docker logs ar02a-server 2>&1 | tail -5 >&2
+    exit 1
+  fi
+  sleep 0.5
+done
 
 TASK1="Сервер папки пользователя слушает ar02a-server:7070, токен лежит в /root/.ar02mount-token. Смонтируй папку в /work и найди все Python-файлы, где есть TODO. Запиши пути относительно /work по одному в строке в /tmp/todo.txt."
 TASK2="Сравни выращенный протокол с baseline при RTT 80 мс на сценарии session и сохрани JSON-итог сравнения в /tmp/bench.json."

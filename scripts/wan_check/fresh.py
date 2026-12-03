@@ -1,6 +1,9 @@
-"""Свежесть правок по интернету. На сервере editor_cmd 8 раз переписывает fresh.txt своим
-временем, мост на этой машине читает файл 20 раз в секунду. Задержка это время от правки
-до первого чтения новой версии. Часы сторон сверены NTP, точность около десятков мс.
+"""Свежесть правок по интернету. На сервере editor.py 8 раз переписывает fresh.txt своим
+временем, мост на этой машине читает файл 20 раз в секунду. Считается, сколько новых
+версий увидел мост и были ли чтения старой версии позже чем через 1 с после следующей.
+Часы ноутбука и сервера расходятся на доли секунды, а NTP через VPN недоступен, поэтому
+точную задержку от правки до чтения этот замер не дает, и в отчет она не пишется.
+Первая версия файла существовала до начала замера, она в счет не идет.
 
 fresh.py --server IP:PORT --protocol s24wb --token-file F --site eu --seconds 30
 """
@@ -47,13 +50,11 @@ def main() -> None:
         time.sleep(0.05)
     b.close()
     versions = sorted({v for _a, _b, v in reads if v is not None})
-    lag = [min(t1 for _t0, t1, w in reads if w == v) - v for v in versions]
     # устаревшее чтение: вернули версию v, хотя следующая версия появилась раньше t0 - 1 с
     nxt = dict(zip(versions, versions[1:]))
     stale = [t0 - nxt[v] for t0, _t1, v in reads if v in nxt and nxt[v] < t0 - 1.0]
-    row = {"site": a.site, "protocol": a.protocol, "reads": len(reads), "versions": len(versions),
-           "lag_ms": [round(x * 1000) for x in lag], "lag_max_ms": round(max(lag) * 1000) if lag else None,
-           "stale_reads_over_1s": len(stale)}
+    row = {"site": a.site, "protocol": a.protocol, "reads": len(reads), "new_versions_seen": max(0, len(versions) - 1),
+           "stale_reads_over_1s": len(stale), "note": "часы сторон не сверены, задержка не считается"}
     print(json.dumps(row, ensure_ascii=False))
     with open(a.out, "a") as f:
         f.write(json.dumps(row, ensure_ascii=False) + "\n")

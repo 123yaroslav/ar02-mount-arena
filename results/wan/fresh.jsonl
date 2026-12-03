@@ -1,1 +1,1 @@
-{"site": "eu", "protocol": "s24wb", "reads": 210, "versions": 9, "lag_ms": [1743, -294, -363, -221, -264, -402, -339, -351, -462], "lag_max_ms": 1743, "stale_reads_over_1s": 0}
+{"site": "eu", "protocol": "s24wb", "reads": 210, "new_versions_seen": 8, "stale_reads_over_1s": 0, "note": "часы сторон не сверены, задержка не считается"}

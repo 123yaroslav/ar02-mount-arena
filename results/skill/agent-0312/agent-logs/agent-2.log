@@ -1,0 +1,6 @@
+Готово. Сравнение прогнано в симуляторе кейса (сценарий session, RTT 80 мс, seed 2026 по умолчанию), результат — /tmp/bench.json:
+
+  {"scenario": "session", "rtt_ms": 80.0, "loss": 0.0, "bandwidth_mbit": 50, "trees": 1,
+   "vs_baseline": {"s24": {"speedup": 6.732, "invalid": 0, "examples": 1}}}
+
+Выращенный S24 быстрее baseline в 6,73 раза, нарушений гейтов нет. Сравнивалась именно пара baseline,s24 (дефолт bench); s24wb в этот прогон не входил.

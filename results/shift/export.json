@@ -1,0 +1,2510 @@
+{
+  "schema_version": 2,
+  "campaign": {
+    "max_solutions": 30,
+    "stopped_at": null,
+    "stop_reason": null,
+    "finalization": {
+      "batch_digest": "79df6ea26ca5bf3f21032dfd66f8b4f76894bd89a1cd9e1b1c5a2154f00d5ea2",
+      "finalized_at": "2026-11-20T16:32:47.744412+00:00"
+    },
+    "stopped": false,
+    "proposed": 30,
+    "remaining_proposals": 0,
+    "running": [],
+    "completed_measurements": 60
+  },
+  "candidates": [
+    {
+      "bundle_error": null,
+      "candidate_id": "S01",
+      "change": "Без изменений: каталог cases/ar02/ways/classic копируется как есть.",
+      "created_at": "2026-11-19T08:28:18.644772+00:00",
+      "digest": "c1ebc9f22b66998c16b7c705b91a363cb118f07d21b5300782e19e14eaaefcde",
+      "digest_version": 2,
+      "hypothesis": "Стартовое решение S01: классический протокол (кэш с уведомлениями сервера по образцу AFS, READDIRPLUS по образцу NFSv3, чтение файла до 1 МБ целиком, запись сразу на сервер). Дает известную точку отсчета качества и родословную для потомков.",
+      "parents": [],
+      "proposal": 1,
+      "research_resources": {
+        "attribution": "unknown",
+        "total_tokens": null,
+        "model_seconds": null
+      },
+      "resources": {
+        "seconds": 0,
+        "tokens_complete": false,
+        "total_tokens": 0
+      },
+      "resources_source": "unknown",
+      "snapshot_error": null,
+      "solution_id": "S01"
+    },
+    {
+      "bundle_error": null,
+      "candidate_id": "S02",
+      "change": "Клиент: теневая копия файлов (readwhole/созданные), оптимистичное подтверждение create/write/truncate, отправка мутаций с nr, окно sent-acked <= 48 KiB с барьером sync, createplus для первого создания в неизвестном каталоге, чтения ждут барьера при неприменённой мутации. Сервер: nr без ответа, op sync как барьер, createplus.",
+      "created_at": "2026-11-19T09:40:04.446693+00:00",
+      "digest": "af67c90b207ee2f4503a89ca62ae1cab1ce36ff6a093bb24da991283882f0e55",
+      "digest_version": 2,
+      "hypothesis": "Синхронная запись в writes стоит один round trip на мутацию (17-26 мутаций, 8.7 с при RTT 200). Эталон применяет мутацию в момент ответа клиента, поэтому подтверждение create/write/truncate по теневой копии сразу, с отправкой на сервер без ответа и окном неподтверждённых байт 48 KiB, снимает round trip с записи, сохраняя видимость у пользователя в пределах T=1 с и корректный исход операций.",
+      "parents": [
+        "S01"
+      ],
+      "proposal": 2,
+      "research_resources": {
+        "attribution": "unknown",
+        "total_tokens": null,
+        "model_seconds": null
+      },
+      "resources": {
+        "seconds": 0,
+        "tokens_complete": false,
+        "total_tokens": 0
+      },
+      "resources_source": "unknown",
+      "snapshot_error": null,
+      "solution_id": "S02"
+    },
+    {
+      "bundle_error": null,
+      "candidate_id": "S03",
+      "change": "Одна строка: _learn_listing кладёт в attrs атрибуты всех записей листинга, включая каталоги, и атрибут самого каталога (type dir, size 0).",
+      "created_at": "2026-11-19T09:47:30.473143+00:00",
+      "digest": "7544c6a4833997a5e0a2cbd4ade38f5eefd329988b04520a3dc36eec6e26657d",
+      "digest_version": 2,
+      "hypothesis": "Регрессия walk в S02 вызвана тем, что _learn_listing кэшировал атрибуты только не-каталогов: stat по каталогу уходил на сервер (106 из 440 stat в walk), READDIRPLUS переставал работать. Кэширование атрибутов всех записей листинга, включая каталоги, возвращает walk к уровню S01, сохраняя выигрыш записи.",
+      "parents": [
+        "S02"
+      ],
+      "proposal": 3,
+      "research_resources": {
+        "attribution": "unknown",
+        "total_tokens": null,
+        "model_seconds": null
+      },
+      "resources": {
+        "seconds": 0,
+        "tokens_complete": false,
+        "total_tokens": 0
+      },
+      "resources_source": "unknown",
+      "snapshot_error": null,
+      "solution_id": "S03"
+    },
+    {
+      "bundle_error": null,
+      "candidate_id": "S04",
+      "change": "Клиент: stat на промахе уходит как statread; ответ statread кладёт файл целиком в тень и отдаёт агенту только type/size; read того же файла дальше из кэша. Сервер: op statread возвращает атрибуты и содержимое до 1 МБ, для больших файлов только атрибуты.",
+      "created_at": "2026-11-19T10:04:27.326006+00:00",
+      "digest": "5abb7cb52313e66cf0ac050470b01b86d07838e31786c223e8e8441769a2daef",
+      "digest_version": 2,
+      "hypothesis": "После S03 writes упирается в чтение: из 6.50 с при RTT 200/потери 1 % на read 2.57 с и stat 2.13 с, на все мутации 1.74 с; edit_existing делает stat+read+create+write. Слияние stat и read в один RPC statread (атрибуты и файл целиком до 1 МБ) убирает один round trip на каждый read-modify-write цикл, не меняя семантику stat.",
+      "parents": [
+        "S03"
+      ],
+      "proposal": 4,
+      "research_resources": {
+        "attribution": "unknown",
+        "total_tokens": null,
+        "model_seconds": null
+      },
+      "resources": {
+        "seconds": 0,
+        "tokens_complete": false,
+        "total_tokens": 0
+      },
+      "resources_source": "unknown",
+      "snapshot_error": null,
+      "solution_id": "S04"
+    },
+    {
+      "bundle_error": null,
+      "candidate_id": "S05",
+      "change": "server: операция readwin (окно от смещения до max байт) и сжатие payload zlib по пробе первых 2 КБ, уровень 6 до 1 МБ и 3 выше; client: буфер окон с удвоением на последовательном продолжении (128 КБ -> 4 МБ), отдача агенту чанков из буфера, сжатие payload записи",
+      "created_at": "2026-11-19T10:08:41.123287+00:00",
+      "digest": "4518d809a6d019e853802cbc1284b658f2ab86370b60086648474b42ffc900b7",
+      "digest_version": 2,
+      "hypothesis": "При RTT 200/потерях 1% ожидание определяется байтами: 88 КБ/с на поток, grep 18.6 МБ, big_file 4-15 МБ. zlib берет текст кода и логов в 3-8 раз при 100-250 МБ/с процессора, то есть на порядок быстрее канала на любом профиле кейса. Окно чтения вместо чанков по 128 КБ снимает десятки round trip на большом файле.",
+      "parents": [
+        "S01"
+      ],
+      "proposal": 5,
+      "research_resources": {
+        "attribution": "unknown",
+        "total_tokens": null,
+        "model_seconds": null
+      },
+      "resources": {
+        "seconds": 0,
+        "tokens_complete": false,
+        "total_tokens": 0
+      },
+      "resources_source": "unknown",
+      "snapshot_error": null,
+      "solution_id": "S05"
+    },
+    {
+      "bundle_error": null,
+      "candidate_id": "S06",
+      "change": "client: убрана обрезка окна по закэшированному размеру (plan возвращает только длину окна, смещение передается как есть); ветка возврата хвоста буфера при known-end; остальное как в S05",
+      "created_at": "2026-11-19T10:17:30.906584+00:00",
+      "digest": "00c1565aa4d7c882b677688ad33b95ddca12b7ed988622346aea938c226ce292",
+      "digest_version": 2,
+      "hypothesis": "S05 показал механизм: grep 1.56 -> 2.21 и big_file 1.00 -> 3.02 при том же gate. Но S05 обрезал окно чтения по закэшированному размеру файла, а атрибут после правки пользователя устаревает: ответ становился короче реального файла и не совпадал ни с одной версией в окне свежести. Если убрать обрезку по кэшу и отдавать столько байт, сколько вернул сервер, тот же выигрыш должен сохраниться без нарушения гейта.",
+      "parents": [
+        "S05"
+      ],
+      "proposal": 6,
+      "research_resources": {
+        "attribution": "unknown",
+        "total_tokens": null,
+        "model_seconds": null
+      },
+      "resources": {
+        "seconds": 0,
+        "tokens_complete": false,
+        "total_tokens": 0
+      },
+      "resources_source": "unknown",
+      "snapshot_error": null,
+      "solution_id": "S06"
+    },
+    {
+      "bundle_error": null,
+      "candidate_id": "S07",
+      "change": "server: readwin возвращает total (полный размер файла), смещение за концом дает пустой ответ с тем же total; client: plan просит total-offset при total <= 2 МБ, конец файла определяется по total из ответа, а не по короткому ответу",
+      "created_at": "2026-11-19T10:32:00.973230+00:00",
+      "digest": "14d7fa0539c48c3e6200f071fc01a218d87373c87d14510f48234a7b60d4f696",
+      "digest_version": 2,
+      "hypothesis": "S06 снял байты (grep 24 МБ -> 0.94 МБ), но в grep остаток ожидания сидит в round trip: 309 чтений при 106 каталогах, 84 с из 111 на RTT 200/1%. Клиент начинает окно со 128 КБ, а типичный текстовый файл 3 КБ, поэтому каждый файл стоит лишнего round trip. Если окно выбирать по известному размеру (весь остаток файла в пределах потолка) и брать конец файла из ответа сервера, файлы до 1 МБ придут за один round trip, и ожидание на медленном канале упадет примерно на треть.",
+      "parents": [
+        "S06"
+      ],
+      "proposal": 7,
+      "research_resources": {
+        "attribution": "unknown",
+        "total_tokens": null,
+        "model_seconds": null
+      },
+      "resources": {
+        "seconds": 0,
+        "tokens_complete": false,
+        "total_tokens": 0
+      },
+      "resources_source": "unknown",
+      "snapshot_error": null,
+      "solution_id": "S07"
+    },
+    {
+      "bundle_error": null,
+      "candidate_id": "S08",
+      "change": "Клиент: волновая предвыборка листингов подкаталогов на два уровня вперёд с бюджетом 400 запросов; промах stat обслуживается READDIRPLUS родителя; кэш пишется только при совпадении эпохи пути; ENOENT из листинга только при возрасте снимка не более 1 с",
+      "created_at": "2026-11-19T10:34:36.788230+00:00",
+      "digest": "4a6185a39ddb34302927196afd676e661882fa3aec4f2d2d2846919b4d41d1a2",
+      "digest_version": 2,
+      "hypothesis": "Последовательные round trip на метаданных, а не объём, ограничивают walk и small_reads: если заказывать READDIRPLUS подкаталогов заранее и обслуживать stat из листинга родителя, обход перестаёт быть цепочкой ожиданий при том же объёме передачи",
+      "parents": [
+        "S01"
+      ],
+      "proposal": 8,
+      "research_resources": {
+        "attribution": "unknown",
+        "total_tokens": null,
+        "model_seconds": null
+      },
+      "resources": {
+        "seconds": 0,
+        "tokens_complete": false,
+        "total_tokens": 0
+      },
+      "resources_source": "unknown",
+      "snapshot_error": null,
+      "solution_id": "S08"
+    },
+    {
+      "bundle_error": null,
+      "candidate_id": "S09",
+      "change": "client: WINDOW_MAX = 4 << 20 вместо 2 << 20; правило файл-целиком-по-размеру автоматически распространяется на файлы до 4 МБ; остальное как в S07",
+      "created_at": "2026-11-19T10:45:40.465139+00:00",
+      "digest": "1ab1876da22f9227fcdcd6f6124f151338483951dba3a77210de6dc60afd2439",
+      "digest_version": 2,
+      "hypothesis": "S07 показал: окно по известному размеру не сдвинуло число round trip в grep (309 чтений при 106 каталогах, 1 запрос на файл это уже минимум схемы). Остаток в big_file сидит в ступенчатом росте окна: файл 12 МБ это 8 запросов по 128КБ-2МБ, при потолке 4 МБ это 4 запроса. Если поднять потолок окна до 4 МБ, файлы 4-16 МБ уложатся в 1-4 запроса вместо 2-8, и на RTT 200 это снимет 0.3-0.5 с из 3-60 с.",
+      "parents": [
+        "S07"
+      ],
+      "proposal": 9,
+      "research_resources": {
+        "attribution": "unknown",
+        "total_tokens": null,
+        "model_seconds": null
+      },
+      "resources": {
+        "seconds": 0,
+        "tokens_complete": false,
+        "total_tokens": 0
+      },
+      "resources_source": "unknown",
+      "snapshot_error": null,
+      "solution_id": "S09"
+    },
+    {
+      "bundle_error": null,
+      "candidate_id": "S10",
+      "change": "client+server: LEVEL_BIG = 6 вместо 3 для блоков больше 64 КБ; остальное как в S09",
+      "created_at": "2026-11-19T10:55:16.515994+00:00",
+      "digest": "54fb9a9b82d54c584147c8f100da250708387e3136ffb4b5b726318acd30cd06",
+      "digest_version": 2,
+      "hypothesis": "S09: 2.178 train, остаток потерь в RTT 200/1%, где 87% времени big_file это передача байт (145 с из 166 с на файле 12 МБ). Лог сжимается 3.48x на уровне 6 против 3.11x на уровне 3, это 11% меньше байт = 16 с на файле 12 МБ, ценой 0.35 с процессора сервера. Если процессор не съест выигрыш на быстром профиле, уровень 6 поднимет балл.",
+      "parents": [
+        "S09"
+      ],
+      "proposal": 10,
+      "research_resources": {
+        "attribution": "unknown",
+        "total_tokens": null,
+        "model_seconds": null
+      },
+      "resources": {
+        "seconds": 0,
+        "tokens_complete": false,
+        "total_tokens": 0
+      },
+      "resources_source": "unknown",
+      "snapshot_error": null,
+      "solution_id": "S10"
+    },
+    {
+      "bundle_error": null,
+      "candidate_id": "S11",
+      "change": "Клиент: глубокий режим волны включается по признаку тесного цикла (разрыв между операциями меньше 0.02 с виртуального времени), бюджет 900 предвыборных листингов на обход, пауза think его выключает и пополняет; унаследован пакетный stat через READDIRPLUS родителя",
+      "created_at": "2026-11-19T10:58:28.044807+00:00",
+      "digest": "f340381807279b5f2bec05171f7574adcaa5ebf1b8634af6b1765aa3effdd464",
+      "digest_version": 2,
+      "hypothesis": "S08 ограничивает волну предвыборки двумя уровнями, поэтому walk при RTT 200 всё ещё тратит 10.7 с из 12.5 на listdir при дереве глубиной 9; если на обходе (тесный цикл операций без пауз) расширять волну на всё поддерево, walk сожмётся до одной-двух волн при том же объёме передачи",
+      "parents": [
+        "S08"
+      ],
+      "proposal": 11,
+      "research_resources": {
+        "attribution": "unknown",
+        "total_tokens": null,
+        "model_seconds": null
+      },
+      "resources": {
+        "seconds": 0,
+        "tokens_complete": false,
+        "total_tokens": 0
+      },
+      "resources_source": "unknown",
+      "snapshot_error": null,
+      "solution_id": "S11"
+    },
+    {
+      "bundle_error": null,
+      "candidate_id": "S12",
+      "change": "конвейер чтения по группе",
+      "created_at": "2026-11-19T11:10:01.232909+00:00",
+      "digest": "d7868b56342b28e74a1502ef10ae7b531b1c5f79616f5f3414b63682af5daa1a",
+      "digest_version": 2,
+      "hypothesis": "S11 оставил по одному round trip на каждое чтение; файлы мелкие, байты дешёвые",
+      "parents": [
+        "S11"
+      ],
+      "proposal": 12,
+      "research_resources": {
+        "attribution": "unknown",
+        "total_tokens": null,
+        "model_seconds": null
+      },
+      "resources": {
+        "seconds": 0,
+        "tokens_complete": false,
+        "total_tokens": 0
+      },
+      "resources_source": "unknown",
+      "snapshot_error": null,
+      "solution_id": "S12"
+    },
+    {
+      "bundle_error": null,
+      "candidate_id": "S13",
+      "change": "client: note() обновляет оценку bps по ответам не меньше 16 КБ (0.7 старая + 0.3 новая), squeeze выбирает уровень 6 при bps < 1 МБ/с и 3 иначе для блоков больше 64 КБ; остальное как в S09",
+      "created_at": "2026-11-19T11:14:40.975938+00:00",
+      "digest": "a2825c5aa2205491b24a6643e5c69ecdc66e67cd3cf626a4a8651c91fb0afb98",
+      "digest_version": 2,
+      "hypothesis": "S09 2.178 против S10 2.155: уровень 6 проигрывает на профилях без потерь (big_file -0.11..-0.20) и выигрывает на потерях 1% (+0.083), потому что там штраф линейно растет с числом пакетов. Клиент не видит профиль, но видит свои измерения: на реальном прогоне bps=15.7 МБ/с при RTT 1 против 217 КБ/с при RTT 200/1%, разрыв в 70 раз. Если выбирать уровень по этой оценке (порог 1 МБ/с), получим уровень 6 на потерях и уровень 3 на быстрых профилях, то есть лучшее из S09 и S10.",
+      "parents": [
+        "S09"
+      ],
+      "proposal": 13,
+      "research_resources": {
+        "attribution": "unknown",
+        "total_tokens": null,
+        "model_seconds": null
+      },
+      "resources": {
+        "seconds": 0,
+        "tokens_complete": false,
+        "total_tokens": 0
+      },
+      "resources_source": "unknown",
+      "snapshot_error": null,
+      "solution_id": "S13"
+    },
+    {
+      "bundle_error": null,
+      "candidate_id": "S14",
+      "change": "Сервер: операция readmulti со списком позиций и склеенной нагрузкой. Клиент: со второго чтения в каталоге текущий файл и до 8 следующих по листингу идут одним readmulti с потолком 2 МБ; первая позиция отвечает операции агента, остальные наполняют кэш; дедупликация по pending_multi",
+      "created_at": "2026-11-19T11:20:48.624110+00:00",
+      "digest": "42b442c0ecb6caadaec90b058bc790c7689fd12f10fd85f93d9f7c65197a92b5",
+      "digest_version": 2,
+      "hypothesis": "S11 оставил по одному round trip на каждое чтение; grep читает 1128 файлов по 11 на каталог при среднем размере 40-70 КБ, поэтому один пакетный readmulti на группу файлов каталога снимает сериализацию, не удваивая байты",
+      "parents": [
+        "S11"
+      ],
+      "proposal": 14,
+      "research_resources": {
+        "attribution": "unknown",
+        "total_tokens": null,
+        "model_seconds": null
+      },
+      "resources": {
+        "seconds": 0,
+        "tokens_complete": false,
+        "total_tokens": 0
+      },
+      "resources_source": "unknown",
+      "snapshot_error": null,
+      "solution_id": "S14"
+    },
+    {
+      "bundle_error": null,
+      "candidate_id": "S15",
+      "change": "Три константы окна в клиенте: RA_FILES 2->4, RA_MAX 3->5, RA_BYTES 1.5 МБ->1 МБ; включатель по второму чтению в каталоге и запрет на каталоги с потоковым чтением сохранены",
+      "created_at": "2026-11-19T11:30:02.124391+00:00",
+      "digest": "1903bb697e10635ba57febfd7fc22855f0f77d94898bae09beaed826314c05e1",
+      "digest_version": 2,
+      "hypothesis": "S12 ограничивает окно конвейера чтения двумя соседями и 1.5 МБ, поэтому на медленном канале группа дочитывается за несколько волн; при более широком окне и том же объёме передачи чтения группы идут меньшим числом волн",
+      "parents": [
+        "S12"
+      ],
+      "proposal": 15,
+      "research_resources": {
+        "attribution": "unknown",
+        "total_tokens": null,
+        "model_seconds": null
+      },
+      "resources": {
+        "seconds": 0,
+        "tokens_complete": false,
+        "total_tokens": 0
+      },
+      "resources_source": "unknown",
+      "snapshot_error": null,
+      "solution_id": "S15"
+    },
+    {
+      "bundle_error": null,
+      "candidate_id": "S16",
+      "change": "Клиент: накопление оценки RTT по ответам на операции агента (now - t_send) и порог RTT_MIN=0.02 с, ниже которого конвейер чтения по группе не включается; остальное унаследовано от S15",
+      "created_at": "2026-11-19T11:36:54.403316+00:00",
+      "digest": "ee0927640cde0dc21ba04bf8e4ce7045151e31b76f8ad9c8fc3cbadf39bcb47d",
+      "digest_version": 2,
+      "hypothesis": "S15 остаётся ниже baseline на small_reads при RTT 1 мс, потому что при дешёвом канале total около 0.13 с и добавленный процессор клиента перевешивает снятые round trip; если оценивать RTT по уже полученным ответам и выключать конвейер чтения при оценке ниже 20 мс, балл на быстрых профилях вырастет без потерь на медленных",
+      "parents": [
+        "S15"
+      ],
+      "proposal": 16,
+      "research_resources": {
+        "attribution": "unknown",
+        "total_tokens": null,
+        "model_seconds": null
+      },
+      "resources": {
+        "seconds": 0,
+        "tokens_complete": false,
+        "total_tokens": 0
+      },
+      "resources_source": "unknown",
+      "snapshot_error": null,
+      "solution_id": "S16"
+    },
+    {
+      "bundle_error": null,
+      "candidate_id": "S17",
+      "change": "Полная замена механизма в protocol/client.py и protocol/server.py: сервер ведёт монотонную версию каталога (bump при мутации и при on_local_change) и не рассылает инвалидации; добавлены RPC tree (листинги поддерева одним ответом), getf (каталог целиком с содержимым небольших текстовых файлов), rd (условный листинг по версии, ответ same в десятки байт) и val (пакетная проверка версий). Клиент хранит листинг с версией и временем подтверждения, кэш годен при t0-t_confirm<=0.85. Ответ на мутацию несёт новую версию затронутых каталогов при совпавшей версии клиента, иначе листинг целиком. solve.py не менялся.",
+      "created_at": "2026-11-19T12:17:38.517181+00:00",
+      "digest": "50eabcbca22ac4a9835cfd77f8d0cb41c217a4bacb2da672de068823904857b7",
+      "digest_version": 2,
+      "hypothesis": "Слабое место S01 в том, что уведомление об изменении идёт по тому же каналу, что данные: большая передача задерживает инвалидацию, а кэш не проверяет возраст. Замена push-уведомлений на pull-проверку монотонной версии каталога делает корректность независимой от своевременности доставки: клиент подтверждает версию не реже FRESH=0.85 с при T=1 с, и возраст подтверждения (а не возраст байтов) ограничивает окно свежести. Второй независимый выигрыш — пакетный RPC по поддереву и по каталогу, который убирает по round trip на каждый каталог и на каждый файл.",
+      "parents": [
+        "S01"
+      ],
+      "proposal": 17,
+      "research_resources": {
+        "attribution": "unknown",
+        "total_tokens": null,
+        "model_seconds": null
+      },
+      "resources": {
+        "seconds": 0,
+        "tokens_complete": false,
+        "total_tokens": 0
+      },
+      "resources_source": "unknown",
+      "snapshot_error": null,
+      "solution_id": "S17"
+    },
+    {
+      "bundle_error": null,
+      "candidate_id": "S18",
+      "change": "Две правки относительно S17. batch_ok в клиенте требует listed[d] вместо rdc>=2: пакетная выдача каталога только после того, как агент сам сделал listdir. В сервере do_mutate считает agree отдельно и шлёт post только каталогам, чью версию клиент прислал и она не совпала; если версии не было, листинг не собирается. on_mut в клиенте не вызывает forget для каталогов, которых нет в кэше. Механизм версий, FRESH=0.85 и доказательство корректности не менялись.",
+      "created_at": "2026-11-19T12:26:47.981712+00:00",
+      "digest": "7233e6fd9b1953ee5a5e31d6d2ca34269aafe994ff26b6576247615ed51a5a73",
+      "digest_version": 2,
+      "hypothesis": "Разбивка S17 показала два точных дефекта, а не потолок механизма: getf отдавал каталог целиком в small_reads, где агент каталог не перечисляет и читает 3-15 файлов (перебор 2.2-3.5 МБ против 0.2-1.2 МБ у S01, small_reads 0.736 при RTT 1), и сервер собирал post-листинг на каждую мутацию даже когда кэша у клиента нет (writes 0.971). Если пакет включать только после listdir, а листинг слать только при несовпавшей присланной версии, оба сценария должны вернуться к норме, не тронув grep и session, где пакет окупается.",
+      "parents": [
+        "S17"
+      ],
+      "proposal": 18,
+      "research_resources": {
+        "attribution": "unknown",
+        "total_tokens": null,
+        "model_seconds": null
+      },
+      "resources": {
+        "seconds": 0,
+        "tokens_complete": false,
+        "total_tokens": 0
+      },
+      "resources_source": "unknown",
+      "snapshot_error": null,
+      "solution_id": "S18"
+    },
+    {
+      "bundle_error": null,
+      "candidate_id": "S19",
+      "change": "Абляция относительно S18: в клиенте отключены оба пакетных RPC. Ветка tree в need_listing заперта константой False, batch_ok сразу возвращает False. Вся передача идёт через rd (условный листинг по версии, ответ same при совпадении), whole (чтение файла) и мутации с версиями. Механизм версий, FRESH, post-листинги и локальная правка листинга не менялись. solve.py не менялся.",
+      "created_at": "2026-11-19T12:34:40.006345+00:00",
+      "digest": "b5ecbfbfeb1c137a8c8aed2587d7d85641c0baf234e9ae3d7ec9325c0bbb63f7",
+      "digest_version": 2,
+      "hypothesis": "S17/S18 смешали два независимых улучшения: pull-проверку версии каталога и пакетный RPC. Без абляции нельзя сказать, снимает ли одна проверка версии слабое место S01 (задержка уведомления за большой передачей) или весь выигрыш даёт только пакетный RPC. Если отключить tree и getf, оставив версии, FRESH=0.85 и локальную правку листинга, то walk должен упасть почти до уровня S01 (там 173 последовательных listdir), а grep и session покажут, даёт ли версия что-то сама по себе — меньше stat и меньше инвалидаций.",
+      "parents": [
+        "S18"
+      ],
+      "proposal": 19,
+      "research_resources": {
+        "attribution": "unknown",
+        "total_tokens": null,
+        "model_seconds": null
+      },
+      "resources": {
+        "seconds": 0,
+        "tokens_complete": false,
+        "total_tokens": 0
+      },
+      "resources_source": "unknown",
+      "snapshot_error": null,
+      "solution_id": "S19"
+    },
+    {
+      "bundle_error": null,
+      "candidate_id": "S20",
+      "change": "Клиент запоминает каталоги, пришедшие пакетным tree, в batch_dirs в порядке ответа. Когда версия нужного каталога протухла и он пришёл из пакета, клиент собирает все протухшие каталоги из batch_dirs и проверяет их одним запросом val со списком; порог 3 каталога, при одном-двух дешевле обычный rd, который заодно приносит атрибуты. Новый обработчик on_valmany продлевает ts совпавшим и выбрасывает несовпавшие. На сервере добавлен RPC val: список каталогов, ответ — список версий без имён и атрибутов. Доказательство корректности не менялось.",
+      "created_at": "2026-11-19T12:43:12.382377+00:00",
+      "digest": "eee2bce047ba9b088234f27324d75a50500345201f8431a0d2d17dafed8b371a",
+      "digest_version": 2,
+      "hypothesis": "S18 показал структурный дефект: walk при RTT 200 стоит 17.99 с против 0.14 с при RTT 1, хотя CPU там 0.13 с и весь остальной обмен 9 сообщений. Причина в том, что tree подтверждает версии всех каталогов в один момент, но обход при RTT 200 идёт дольше FRESH=0.85, поэтому к середине версии протухают и каждый следующий stat в старом каталоге требует отдельного rd — та самая сериализация, которую пакетный обход должен был убрать. Если проверять протухшие каталоги пачкой одним запросом val со списком, walk перестанет платить по round trip на каталог, а корректность не изменится, потому что подтверждаются те же версии с тем же ts по времени отправки.",
+      "parents": [
+        "S18"
+      ],
+      "proposal": 20,
+      "research_resources": {
+        "attribution": "unknown",
+        "total_tokens": null,
+        "model_seconds": null
+      },
+      "resources": {
+        "seconds": 0,
+        "tokens_complete": false,
+        "total_tokens": 0
+      },
+      "resources_source": "unknown",
+      "snapshot_error": null,
+      "solution_id": "S20"
+    },
+    {
+      "bundle_error": null,
+      "candidate_id": "S21",
+      "change": "Относительно S20: добавлен batch_set рядом с batch_dirs, проверка уже учтённого каталога идёт по множеству, порядок для запроса val берётся из списка. Список протухших каталогов строится только при subtree и не меньше трёх каталогов в batch_dirs, а не на каждом промахе кэша. Механизм версий, FRESH=0.85, порог пакета и семантика val не менялись.",
+      "created_at": "2026-11-19T12:50:48.192415+00:00",
+      "digest": "c82b47b66f233d575de04d28c1a8f9719c69381fcbd9927671ddc9cfd3fc043f",
+      "digest_version": 2,
+      "hypothesis": "S20 поднял train до 3.301, но с побочным дефектом: writes 0.990->0.940, small_reads 1.442->1.390, а walk при RTT 1 потерял ровно на CPU (0.0559->0.0988 при тех же 12 сообщениях). Причина в одной строке: каталоги пакетного обхода складывались в список с проверкой in, то есть квадратичный поиск на каждом ответе tree, что на быстром канале видно сразу. Если заменить список множеством и строить список протухших только когда пакет вообще возможен, дефект уйдёт, а выигрыш пакетной проверки останется.",
+      "parents": [
+        "S20"
+      ],
+      "proposal": 21,
+      "research_resources": {
+        "attribution": "unknown",
+        "total_tokens": null,
+        "model_seconds": null
+      },
+      "resources": {
+        "seconds": 0,
+        "tokens_complete": false,
+        "total_tokens": 0
+      },
+      "resources_source": "unknown",
+      "snapshot_error": null,
+      "solution_id": "S21"
+    },
+    {
+      "bundle_error": null,
+      "candidate_id": "S22",
+      "change": "client.py: window() забирает файл целиком до WIN_MAX=4 МБ и удваивает окно на последовательном продолжении; добавлен squeeze() и разжатие по флагу z. server.py: сжатие payload всех ответов (уровень 6 до 64 КБ, 3 выше, проба 2 КБ, отказ ниже 1/16). Ответ никогда не обрезается по клиентскому кэшу.",
+      "created_at": "2026-11-20T13:20:00.577991+00:00",
+      "digest": "3da4e0fbbc4008f92c7a71c07ba2913866874b0bcde9676728234cdecdc0e424",
+      "digest_version": 2,
+      "hypothesis": "S20 снял метаданные и round trip, но оставил байты сырыми: big_file 1.432 при 4.33 МБ на канал 88 КБ/с, grep 4.136 держится только на пакетной выдаче. Оконное чтение до 4 МБ плюс zlib должны снять объём и поднять big_file до 2.2-2.5, grep до 4.5-5.0.",
+      "parents": [
+        "S20"
+      ],
+      "proposal": 22,
+      "research_resources": {
+        "attribution": "unknown",
+        "total_tokens": null,
+        "model_seconds": null
+      },
+      "resources": {
+        "seconds": 0,
+        "tokens_complete": false,
+        "total_tokens": 0
+      },
+      "resources_source": "unknown",
+      "snapshot_error": null,
+      "solution_id": "S22"
+    },
+    {
+      "bundle_error": null,
+      "candidate_id": "S23",
+      "change": "server.py: новый RPC rdx — листинг с атрибутами плюс содержимое одного текстового файла до 1 МБ в том же payload (поле files). client.py: need_listing(want=...) на промахе stat просит rdx вместо rd; on_rdx наполняет self.dat так же, как on_whole. Ответ не обрезается по клиентскому кэшу.",
+      "created_at": "2026-11-20T13:30:22.482949+00:00",
+      "digest": "5808406a4b09399edb8c04cfcceaebf71baf8c09bf9033862e83fdc37f44da51",
+      "digest_version": 2,
+      "hypothesis": "S22 оставил small_reads 1.692 почти без зависимости от RTT (1.679 при 1 мс, 1.496 при 200): там агент делает stat+read каждого из 3-15 файлов без listdir, и это два round trip на файл. Один rdx (листинг плюс содержимое запрошенного файла) должен снять один round trip и поднять small_reads до 2.2-2.6.",
+      "parents": [
+        "S22"
+      ],
+      "proposal": 23,
+      "research_resources": {
+        "attribution": "unknown",
+        "total_tokens": null,
+        "model_seconds": null
+      },
+      "resources": {
+        "seconds": 0,
+        "tokens_complete": false,
+        "total_tokens": 0
+      },
+      "resources_source": "unknown",
+      "snapshot_error": null,
+      "solution_id": "S23"
+    },
+    {
+      "bundle_error": null,
+      "candidate_id": "S24",
+      "change": "Перенос W3 в alt-ветку S20: теневая копия файлов, прочитанных целиком или созданных клиентом; create/write/truncate по такому пути применяются к тени и подтверждаются агенту немедленно, на сервер уходят сообщением без поля v; окно OPT_BYTES = 48 KiB по разности отправленных и подтверждённых байт; flush как барьер через sync; mkdir/unlink/rename синхронны; сервер возвращает в ответе на мутацию четвёртым элементом версию, действовавшую до применения, клиент сверяет её с локальной и при несовпадении выбрасывает листинг.",
+      "created_at": "2026-11-20T13:48:31.748246+00:00",
+      "digest": "6547d6c44117543db666e59a1209f931f921880573b4a7d63d9df6e95dda4557",
+      "digest_version": 2,
+      "hypothesis": "Синхронная запись стоит один round trip на мутацию: в alt-ветке writes 0.940 при 17-26 мутациях, тогда как S04 довёл writes до 2.132 теневой копией и оптимистичным подтверждением. Эталон применяет мутацию в момент ответа клиента, а окно видимости записи у пользователя T = 1 с, поэтому create/write/truncate по известному содержимому можно подтверждать сразу и отправлять на сервер отдельным сообщением. В alt-ветке версия каталога подтверждается ответом сервера, поэтому в ответ на теневую мутацию сервер обязан вернуть и новую версию, и действовавшую до применения: совпадение второй с локальной доказывает, что серверное состояние совпадало с листингом клиента.",
+      "parents": [
+        "S20"
+      ],
+      "proposal": 24,
+      "research_resources": {
+        "attribution": "unknown",
+        "total_tokens": null,
+        "model_seconds": null
+      },
+      "resources": {
+        "seconds": 0,
+        "tokens_complete": false,
+        "total_tokens": 0
+      },
+      "resources_source": "unknown",
+      "snapshot_error": null,
+      "solution_id": "S24"
+    },
+    {
+      "bundle_error": null,
+      "candidate_id": "S25",
+      "change": "К rd добавлена подсказка want: клиент просит вместе с листингом родителя содержимое конкретного файла, сервер отдаёт его целиком, если оно не больше 1 МБ, и помечает ответ whole. Клиент кладёт полученные байты в теневую копию, поэтому следующий read приходит из неё за ноль round trip. Аналог statread из S04, но вписанный в схему версий: листинг и данные относятся к одной подтверждённой версии каталога. Остальное как в S24.",
+      "created_at": "2026-11-20T13:58:42.578916+00:00",
+      "digest": "39a5f5a0d1449a02564b77770c3ab5eabad1c64ee94b56a1ff085f4b2542ce36",
+      "digest_version": 2,
+      "hypothesis": "S24 поднял writes с 0.940 до 1.224 и train с 3.301 до 3.692, но writes всё ещё далеко от 2.132 у S04. Причина в разбивке: цикл read-modify-write (stat, затем read того же файла) в alt-ветке стоит двух round trip, потому что stat на промахе идёт через rd (листинг родителя), а read — отдельным whole. S04 снял ровно это одним RPC statread, который отдаёт атрибуты и файл целиком. Если rd с подсказкой want отдаёт вместе с листингом и содержимое запрошенного файла, цикл укладывается в один round trip, и writes должен подойти к уровню S04.",
+      "parents": [
+        "S24"
+      ],
+      "proposal": 25,
+      "research_resources": {
+        "attribution": "unknown",
+        "total_tokens": null,
+        "model_seconds": null
+      },
+      "resources": {
+        "seconds": 0,
+        "tokens_complete": false,
+        "total_tokens": 0
+      },
+      "resources_source": "unknown",
+      "snapshot_error": null,
+      "solution_id": "S25"
+    },
+    {
+      "bundle_error": null,
+      "candidate_id": "S26",
+      "change": "Единица лизинга — корень поддерева, а не каталог. Ответ tree(R) несёт поколение состава gen(R); клиент ставит срок L на весь корень, и каждый каталог под ним наследует срок через root[d]=R. Пока лизинг жив, stat/listdir/read из кэша байтов не платят ничего. Продление — фоновый таймер TICK=0.40, порог RENEW_AT=0.60, одно сообщение renew на все созревшие корни. Сервер отвечает флагами same по поколениям; расхождение выбрасывает поддерево. Отзыв лизинга отдельным сообщением не делается: срок L уже ограничивает возраст снимка, сервер отзывает пассивно.",
+      "created_at": "2026-11-20T14:36:25.217753+00:00",
+      "digest": "2558bab99a8f9a4424ea8dae4a4a0a38874fe167cde7360556c9f523d8b2ffb7",
+      "digest_version": 2,
+      "hypothesis": "Лизинг ПОДДЕРЕВА (NFSv4 delegation): сервер выдаёт лизинг на корень поддерева со сроком L=0.85 < T=1.0, и пока лизинг жив, клиент не проверяет версию ни одного каталога под ним. Стоимость подтверждения не зависит от числа каталогов в поддереве: одно сообщение renew продлевает все созревшие корни сразу. Отличие от S20, где проверка версии всегда внутри операции агента и пакетный val включался только от трёх протухших каталогов, пришедших tree.",
+      "parents": [
+        "S20"
+      ],
+      "proposal": 26,
+      "research_resources": {
+        "attribution": "unknown",
+        "total_tokens": null,
+        "model_seconds": null
+      },
+      "resources": {
+        "seconds": 0,
+        "tokens_complete": false,
+        "total_tokens": 0
+      },
+      "resources_source": "unknown",
+      "snapshot_error": null,
+      "solution_id": "S26"
+    },
+    {
+      "bundle_error": null,
+      "candidate_id": "S27",
+      "change": "revoke() вместо drop_subtree(): при расхождении поколения снимаются exp/gen/root поддерева, а листинги и байты остаются. Каталог, который понадобится, идёт обычным rd, и при совпадении версии кэш подтверждается без передачи данных. Плюс TICK 0.40 -> 0.50 и RENEW_AT 0.60 -> 0.70 по сетке на 48 корзинах синтетики.",
+      "created_at": "2026-11-20T14:44:36.717358+00:00",
+      "digest": "b17a4b8109d0a11145b4220ee99b02c85cd82dda6992928370332f91cd384330",
+      "digest_version": 2,
+      "hypothesis": "Отзыв лизинга поддерева не должен выбрасывать кэш. S26 (train 3.488 / public 3.620) выиграл у S20, но просадил grep на 10-11% на средних RTT: при расхождении поколения drop_subtree выбрасывал листинги и байты всего поддерева, и клиент перекачивал их заново (15.44 МБ против 13.46 МБ у S20). Гипотеза: снятие лизинга без выброса кэша возвращает эти потери, потому что следующий rd подтверждает версию без передачи данных.",
+      "parents": [
+        "S26"
+      ],
+      "proposal": 27,
+      "research_resources": {
+        "attribution": "unknown",
+        "total_tokens": null,
+        "model_seconds": null
+      },
+      "resources": {
+        "seconds": 0,
+        "tokens_complete": false,
+        "total_tokens": 0
+      },
+      "resources_source": "unknown",
+      "snapshot_error": null,
+      "solution_id": "S27"
+    },
+    {
+      "bundle_error": null,
+      "candidate_id": "S28",
+      "change": "Сервер: три величины из одного монотонного счётчика. pv[путь] — версия пути (содержимое, размер, тип, существование), растёт при write/truncate/create/mkdir/unlink/rename и при on_local_change; по ней отвечают stat и read. vd[каталог] — версия состава (имена и типы), растёт только при появлении, исчезновении или смене типа имени; write и truncate её не трогают, create поверх существующего имени тоже; по ней отвечает listdir. vc[каталог] — версия содержимого, дешёвая проба «в каталоге ничего не менялось». on_local_change сверяет состав каталога со снимком при последней выдаче и поднимает vd только при реальном изменении имён. Клиент: pv/fts/at на путь, vd/vc/tsd/tsc на каталог; take_listing стирает байты только у путей с изменившейся версией; rd и getf отдают версии записей поштучно; getf пропускает файлы с совпавшей версией; whole принимает условную версию и отвечает same без тела, если версия не изменилась. FRESH, порог пакета val (три каталога) и семантика tree/val не менялись.",
+      "created_at": "2026-11-20T15:17:58.824414+00:00",
+      "digest": "cbc4c830b2f40130679dd671ac1fb811bc24d06fd28df175b482acfa5949e143",
+      "digest_version": 2,
+      "hypothesis": "Версия на каталог делает радиус инвалидации равным каталогу: правка одного файла поднимает версию каталога, клиент выбрасывает листинг и все байты всех файлов каталога, а следующий getf перекачивает каталог целиком. В writes и session правки идут постоянно, поэтому там alt-ветка проседает (writes 0.940, session 2.861 против 3.138 у S15). Если вести версию на путь и отдельно версию состава каталога, правка одного файла инвалидирует только его байты и атрибуты, листинг остаётся годным, stat соседа не требует round trip, а getf пересылает только изменившиеся файлы. Корректность сохраняется, потому что гейт ограничивает возраст подтверждения версии (FRESH = 0.85 < T - 0.05), а не возраст байтов.",
+      "parents": [
+        "S20"
+      ],
+      "proposal": 28,
+      "research_resources": {
+        "attribution": "unknown",
+        "total_tokens": null,
+        "model_seconds": null
+      },
+      "resources": {
+        "seconds": 0,
+        "tokens_complete": false,
+        "total_tokens": 0
+      },
+      "resources_source": "unknown",
+      "snapshot_error": null,
+      "solution_id": "S28"
+    },
+    {
+      "bundle_error": null,
+      "candidate_id": "S29",
+      "change": "База S23 (проверка версии каталога, tree/getf/rdx, сжатие zlib, окно 4 МБ). Перенесён механизм S25: теневая копия полных файлов, счётчики sent/acked, OPT_BYTES=48 KiB, flush как барьер sync, сверка pv (версия до применения) в ответе на мутацию, tainted-эквивалент через pend/forget, синхронные mkdir/unlink/rename, readable() вместо fresh() для чтения из локального состояния, исключение каталога с неприменённой мутацией из batch_ok. Тень наполняется только полными файлами: whole от 0 до fsz, getf/rdx целиком.",
+      "created_at": "2026-11-20T16:00:23.416078+00:00",
+      "digest": "a859958d6278e3034a29637de4a473276fc5d4330e535ffed3c388fed0ba14d1",
+      "digest_version": 2,
+      "hypothesis": "S23 (train 4.740, public 4.833) держит слабое место в writes: 1.157 против 2.132 у S04, потому что каждая мутация синхронна и стоит round trip. S25 показал, что оптимистичное подтверждение переносится в alt-ветку (writes 0.940 -> 1.397) и ортогонально сжатию и оконному чтению. Если сложить оба механизма, writes должен подняться к 1.5-2.0 без потери big_file и grep, потому что теневая копия работает только по файлам, прочитанным целиком, а оконное чтение крупных файлов тень не наполняет и остаётся синхронным.",
+      "parents": [
+        "S23"
+      ],
+      "proposal": 29,
+      "research_resources": {
+        "attribution": "unknown",
+        "total_tokens": null,
+        "model_seconds": null
+      },
+      "resources": {
+        "seconds": 0,
+        "tokens_complete": false,
+        "total_tokens": 0
+      },
+      "resources_source": "unknown",
+      "snapshot_error": null,
+      "solution_id": "S29"
+    },
+    {
+      "bundle_error": null,
+      "candidate_id": "S30",
+      "change": "База S29. Добавлен фоновый таймер renew: раз в RENEW_AT=0.55 с клиент одним пакетным val (до RENEW_MAX=32 каталогов) продлевает версии, у которых срок подходит к концу. Продление выполняется только в настоящей паузе: нет запроса в полёте, нет неприменённых мутаций, в окне не было ни операций, ни мутаций, и с последней операции прошло не меньше PAUSE_MIN=0.25 с. Продление — та же проверка версии, что val при операции, поэтому доказательство корректности (возраст подтверждения, а не байтов) не меняется. Сервер не менялся: val уже есть в S23.",
+      "created_at": "2026-11-20T16:23:36.386390+00:00",
+      "digest": "c698904defdb538df03a1a85831513ce9b4d11460bb44551b8da0c6b548df0f6",
+      "digest_version": 2,
+      "hypothesis": "S29 оставляет слабое место в small_reads (2.072) и big_file (2.178): после каждой паузы агента 2-8 с версии каталогов протухают по FRESH=0.85, и первая же операция платит round trip на подтверждение, хотя канал в паузе был свободен. Если продлевать версии фоновым таймером ровно в паузе, следующая операция приходит на подтверждённый кэш и не платит ожидания. Продление стоит байтов, но не fs_wait, поэтому эффект должен быть положительным там, где пауз много, и нулевым там, где агент идёт тесным циклом.",
+      "parents": [
+        "S29"
+      ],
+      "proposal": 30,
+      "research_resources": {
+        "attribution": "unknown",
+        "total_tokens": null,
+        "model_seconds": null
+      },
+      "resources": {
+        "seconds": 0,
+        "tokens_complete": false,
+        "total_tokens": 0
+      },
+      "resources_source": "unknown",
+      "snapshot_error": null,
+      "solution_id": "S30"
+    }
+  ],
+  "research_usage": null,
+  "measurements": [
+    {
+      "candidate_id": "S01",
+      "comparison": {
+        "conditions_id": "ar02-v2-arena-runner-9slots",
+        "dataset_id": "ar02-v2-train-b",
+        "split": "train",
+        "subset_id": "7d75af4287d6fd2dee4b831d6d69713228238c7a4b7b2017ec124be7f6acf3e1"
+      },
+      "completion_order": 1,
+      "digest": "c1ebc9f22b66998c16b7c705b91a363cb118f07d21b5300782e19e14eaaefcde",
+      "elapsed_seconds": 190.0514,
+      "error": null,
+      "evidence": {
+        "evaluation_id": "930f19e4dc6151b9abd8ece25195a5fb40bfc0d126938f1276328d16e0083624",
+        "record": "cases/ar02/campaigns/ar02-shift-20261119/results/train-S01-full.json"
+      },
+      "finished_at": "2026-11-19T08:31:33.528941+00:00",
+      "job": "http://train-evaluator:8080",
+      "judge": {
+        "seconds": 75.907918502,
+        "tokens_complete": true,
+        "total_tokens": 0
+      },
+      "measurement_id": "train-S01-full",
+      "proposal_count_at_finish": 1,
+      "score": 1.7371853466635099,
+      "solver": {
+        "seconds": 1275.0302461157553,
+        "tokens_complete": true,
+        "total_tokens": 0
+      },
+      "started_at": "2026-11-19T08:28:23.477541+00:00",
+      "state": "succeeded"
+    },
+    {
+      "candidate_id": "S01",
+      "comparison": {
+        "conditions_id": "ar02-v2-arena-runner-9slots",
+        "dataset_id": "ar02-v2-public",
+        "split": "public",
+        "subset_id": "all"
+      },
+      "completion_order": 2,
+      "digest": "c1ebc9f22b66998c16b7c705b91a363cb118f07d21b5300782e19e14eaaefcde",
+      "elapsed_seconds": 106.32812,
+      "error": null,
+      "evidence": null,
+      "finished_at": "2026-11-19T08:33:30.097897+00:00",
+      "job": "public-submit-S01",
+      "judge": null,
+      "measurement_id": "public-S01",
+      "proposal_count_at_finish": 1,
+      "score": 1.7840428324523647,
+      "solver": null,
+      "started_at": "2026-11-19T08:31:43.769777+00:00",
+      "state": "succeeded"
+    },
+    {
+      "candidate_id": "S02",
+      "comparison": {
+        "conditions_id": "ar02-v2-arena-runner-9slots",
+        "dataset_id": "ar02-v2-train-b",
+        "split": "train",
+        "subset_id": "7d75af4287d6fd2dee4b831d6d69713228238c7a4b7b2017ec124be7f6acf3e1"
+      },
+      "completion_order": 3,
+      "digest": "af67c90b207ee2f4503a89ca62ae1cab1ce36ff6a093bb24da991283882f0e55",
+      "elapsed_seconds": 193.545019,
+      "error": null,
+      "evidence": {
+        "evaluation_id": "84662da31e9314c26a80f7922d3b4e5fbdbdcb476aad64146b27779074c14c81",
+        "record": "/workspace/cases/ar02/campaigns/ar02-shift-20261119/results/train-S02-full.json"
+      },
+      "finished_at": "2026-11-19T09:43:34.477538+00:00",
+      "job": "http://train-evaluator:8080",
+      "judge": {
+        "seconds": 77.544994468,
+        "tokens_complete": true,
+        "total_tokens": 0
+      },
+      "measurement_id": "train-S02-full",
+      "proposal_count_at_finish": 2,
+      "score": 1.7077374313920939,
+      "solver": {
+        "seconds": 1284.6932354331948,
+        "tokens_complete": true,
+        "total_tokens": 0
+      },
+      "started_at": "2026-11-19T09:40:20.932519+00:00",
+      "state": "succeeded"
+    },
+    {
+      "candidate_id": "S03",
+      "comparison": {
+        "conditions_id": "ar02-v2-arena-runner-9slots",
+        "dataset_id": "ar02-v2-train-b",
+        "split": "train",
+        "subset_id": "7d75af4287d6fd2dee4b831d6d69713228238c7a4b7b2017ec124be7f6acf3e1"
+      },
+      "completion_order": 4,
+      "digest": "7544c6a4833997a5e0a2cbd4ade38f5eefd329988b04520a3dc36eec6e26657d",
+      "elapsed_seconds": 196.908041,
+      "error": null,
+      "evidence": {
+        "evaluation_id": "17556e68cbfe1f7c71a286029e1b2515f9f999144964327e3a202330efefe556",
+        "record": "/workspace/cases/ar02/campaigns/ar02-shift-20261119/results/train-S03-full.json"
+      },
+      "finished_at": "2026-11-19T09:50:54.927777+00:00",
+      "job": "http://train-evaluator:8080",
+      "judge": {
+        "seconds": 77.252540817,
+        "tokens_complete": true,
+        "total_tokens": 0
+      },
+      "measurement_id": "train-S03-full",
+      "proposal_count_at_finish": 3,
+      "score": 1.9355362006252161,
+      "solver": {
+        "seconds": 1277.1261172535596,
+        "tokens_complete": true,
+        "total_tokens": 0
+      },
+      "started_at": "2026-11-19T09:47:38.019736+00:00",
+      "state": "succeeded"
+    },
+    {
+      "candidate_id": "S03",
+      "comparison": {
+        "conditions_id": "ar02-v2-arena-runner-9slots",
+        "dataset_id": "ar02-v2-public",
+        "split": "public",
+        "subset_id": "all"
+      },
+      "completion_order": 5,
+      "digest": "7544c6a4833997a5e0a2cbd4ade38f5eefd329988b04520a3dc36eec6e26657d",
+      "elapsed_seconds": 138.359564,
+      "error": null,
+      "evidence": null,
+      "finished_at": "2026-11-19T09:54:40.504486+00:00",
+      "job": "",
+      "judge": null,
+      "measurement_id": "public-S03",
+      "proposal_count_at_finish": 3,
+      "score": 1.9728290161647557,
+      "solver": null,
+      "started_at": "2026-11-19T09:52:22.144922+00:00",
+      "state": "succeeded"
+    },
+    {
+      "candidate_id": "S04",
+      "comparison": {
+        "conditions_id": "ar02-v2-arena-runner-9slots",
+        "dataset_id": "ar02-v2-train-b",
+        "split": "train",
+        "subset_id": "7d75af4287d6fd2dee4b831d6d69713228238c7a4b7b2017ec124be7f6acf3e1"
+      },
+      "completion_order": 6,
+      "digest": "5abb7cb52313e66cf0ac050470b01b86d07838e31786c223e8e8441769a2daef",
+      "elapsed_seconds": 161.155455,
+      "error": null,
+      "evidence": {
+        "evaluation_id": "f6200f278f037d252b5d3e4dcee4987fa3d08db3d42a27d1781863cf6443c765",
+        "record": "/workspace/cases/ar02/campaigns/ar02-shift-20261119/results/train-S04-full.json"
+      },
+      "finished_at": "2026-11-19T10:07:13.056062+00:00",
+      "job": "http://train-evaluator:8080",
+      "judge": {
+        "seconds": 78.51009501,
+        "tokens_complete": true,
+        "total_tokens": 0
+      },
+      "measurement_id": "train-S04-full",
+      "proposal_count_at_finish": 4,
+      "score": 2.1888057160276326,
+      "solver": {
+        "seconds": 1223.043298382312,
+        "tokens_complete": true,
+        "total_tokens": 0
+      },
+      "started_at": "2026-11-19T10:04:31.900607+00:00",
+      "state": "succeeded"
+    },
+    {
+      "candidate_id": "S04",
+      "comparison": {
+        "conditions_id": "ar02-v2-arena-runner-9slots",
+        "dataset_id": "ar02-v2-public",
+        "split": "public",
+        "subset_id": "all"
+      },
+      "completion_order": 7,
+      "digest": "5abb7cb52313e66cf0ac050470b01b86d07838e31786c223e8e8441769a2daef",
+      "elapsed_seconds": 138.15152,
+      "error": null,
+      "evidence": null,
+      "finished_at": "2026-11-19T10:09:35.501581+00:00",
+      "job": "",
+      "judge": null,
+      "measurement_id": "public-S04",
+      "proposal_count_at_finish": 5,
+      "score": 2.2234207339556407,
+      "solver": null,
+      "started_at": "2026-11-19T10:07:17.350061+00:00",
+      "state": "succeeded"
+    },
+    {
+      "candidate_id": "S05",
+      "comparison": {
+        "conditions_id": "ar02-v2-arena-runner-9slots",
+        "dataset_id": "ar02-v2-train-b",
+        "split": "train",
+        "subset_id": "7d75af4287d6fd2dee4b831d6d69713228238c7a4b7b2017ec124be7f6acf3e1"
+      },
+      "completion_order": 26,
+      "digest": "4518d809a6d019e853802cbc1284b658f2ab86370b60086648474b42ffc900b7",
+      "elapsed_seconds": 4842.289166,
+      "error": null,
+      "evidence": {
+        "evaluation_id": "820ff7630583520932f3daf1b429f9d9c93c6f6e7b335f84da426b84fce0180a",
+        "record": "/workspace/cases/ar02/campaigns/ar02-shift-20261119/results/train-S05-full.json"
+      },
+      "finished_at": "2026-11-19T11:30:01.922998+00:00",
+      "job": "http://train-evaluator:8080",
+      "judge": {
+        "seconds": 90.350364914,
+        "tokens_complete": true,
+        "total_tokens": 0
+      },
+      "measurement_id": "train-S05-full",
+      "proposal_count_at_finish": 14,
+      "score": 0.0,
+      "solver": {
+        "seconds": 1609.7708669118583,
+        "tokens_complete": true,
+        "total_tokens": 0
+      },
+      "started_at": "2026-11-19T10:09:19.633832+00:00",
+      "state": "succeeded"
+    },
+    {
+      "candidate_id": "S06",
+      "comparison": {
+        "conditions_id": "ar02-v2-arena-runner-9slots",
+        "dataset_id": "ar02-v2-train-b",
+        "split": "train",
+        "subset_id": "7d75af4287d6fd2dee4b831d6d69713228238c7a4b7b2017ec124be7f6acf3e1"
+      },
+      "completion_order": 8,
+      "digest": "00c1565aa4d7c882b677688ad33b95ddca12b7ed988622346aea938c226ce292",
+      "elapsed_seconds": 197.691965,
+      "error": null,
+      "evidence": {
+        "evaluation_id": "a4941102bebcb79cee87c8b407ff17303ec5e2687be43c060d845b7899819291",
+        "record": "/workspace/cases/ar02/campaigns/ar02-shift-20261119/results/train-S06-full.json"
+      },
+      "finished_at": "2026-11-19T10:20:53.138328+00:00",
+      "job": "http://train-evaluator:8080",
+      "judge": {
+        "seconds": 83.612989568,
+        "tokens_complete": true,
+        "total_tokens": 0
+      },
+      "measurement_id": "train-S06-full",
+      "proposal_count_at_finish": 6,
+      "score": 2.1265231344799225,
+      "solver": {
+        "seconds": 1482.4567267902894,
+        "tokens_complete": true,
+        "total_tokens": 0
+      },
+      "started_at": "2026-11-19T10:17:35.446363+00:00",
+      "state": "succeeded"
+    },
+    {
+      "candidate_id": "S06",
+      "comparison": {
+        "conditions_id": "ar02-v2-arena-runner-9slots",
+        "dataset_id": "ar02-v2-public",
+        "split": "public",
+        "subset_id": "all"
+      },
+      "completion_order": 9,
+      "digest": "00c1565aa4d7c882b677688ad33b95ddca12b7ed988622346aea938c226ce292",
+      "elapsed_seconds": 149.462541,
+      "error": null,
+      "evidence": null,
+      "finished_at": "2026-11-19T10:23:35.226379+00:00",
+      "job": "",
+      "judge": null,
+      "measurement_id": "public-S06",
+      "proposal_count_at_finish": 6,
+      "score": 2.2164214891685727,
+      "solver": null,
+      "started_at": "2026-11-19T10:21:05.763838+00:00",
+      "state": "succeeded"
+    },
+    {
+      "candidate_id": "S07",
+      "comparison": {
+        "conditions_id": "ar02-v2-arena-runner-9slots",
+        "dataset_id": "ar02-v2-train-b",
+        "split": "train",
+        "subset_id": "7d75af4287d6fd2dee4b831d6d69713228238c7a4b7b2017ec124be7f6acf3e1"
+      },
+      "completion_order": 10,
+      "digest": "14d7fa0539c48c3e6200f071fc01a218d87373c87d14510f48234a7b60d4f696",
+      "elapsed_seconds": 196.899106,
+      "error": null,
+      "evidence": {
+        "evaluation_id": "8dca5f08c3dd3849a85ae4a8c4213a98ea4272ef805fb0d5a514186f7189ec5f",
+        "record": "/workspace/cases/ar02/campaigns/ar02-shift-20261119/results/train-S07-full.json"
+      },
+      "finished_at": "2026-11-19T10:35:23.022246+00:00",
+      "job": "http://train-evaluator:8080",
+      "judge": {
+        "seconds": 77.377667703,
+        "tokens_complete": true,
+        "total_tokens": 0
+      },
+      "measurement_id": "train-S07-full",
+      "proposal_count_at_finish": 8,
+      "score": 2.143429713293143,
+      "solver": {
+        "seconds": 1315.4999921827111,
+        "tokens_complete": true,
+        "total_tokens": 0
+      },
+      "started_at": "2026-11-19T10:32:06.123140+00:00",
+      "state": "succeeded"
+    },
+    {
+      "candidate_id": "S08",
+      "comparison": {
+        "conditions_id": "ar02-v2-arena-runner-9slots",
+        "dataset_id": "ar02-v2-train-b",
+        "split": "train",
+        "subset_id": "7d75af4287d6fd2dee4b831d6d69713228238c7a4b7b2017ec124be7f6acf3e1"
+      },
+      "completion_order": 12,
+      "digest": "4a6185a39ddb34302927196afd676e661882fa3aec4f2d2d2846919b4d41d1a2",
+      "elapsed_seconds": 378.776753,
+      "error": null,
+      "evidence": {
+        "evaluation_id": "144f780a176d962eb02eb90c625b0779846683812d5e8d56ecdb8e01cea17b72",
+        "record": "cases/ar02/campaigns/ar02-shift-20261119/results/train-S08-full.json"
+      },
+      "finished_at": "2026-11-19T10:41:26.007597+00:00",
+      "job": "http://train-evaluator:8080",
+      "judge": {
+        "seconds": 91.160303231,
+        "tokens_complete": true,
+        "total_tokens": 0
+      },
+      "measurement_id": "train-S08-full",
+      "proposal_count_at_finish": 8,
+      "score": 2.2728742858121262,
+      "solver": {
+        "seconds": 1508.6957387364237,
+        "tokens_complete": true,
+        "total_tokens": 0
+      },
+      "started_at": "2026-11-19T10:35:07.230844+00:00",
+      "state": "succeeded"
+    },
+    {
+      "candidate_id": "S07",
+      "comparison": {
+        "conditions_id": "ar02-v2-arena-runner-9slots",
+        "dataset_id": "ar02-v2-public",
+        "split": "public",
+        "subset_id": "all"
+      },
+      "completion_order": 11,
+      "digest": "14d7fa0539c48c3e6200f071fc01a218d87373c87d14510f48234a7b60d4f696",
+      "elapsed_seconds": 225.25532,
+      "error": null,
+      "evidence": null,
+      "finished_at": "2026-11-19T10:40:47.287031+00:00",
+      "job": "",
+      "judge": null,
+      "measurement_id": "public-S07",
+      "proposal_count_at_finish": 8,
+      "score": 2.2184128706963797,
+      "solver": null,
+      "started_at": "2026-11-19T10:37:02.031711+00:00",
+      "state": "succeeded"
+    },
+    {
+      "candidate_id": "S08",
+      "comparison": {
+        "conditions_id": "ar02-v2-arena-runner-9slots",
+        "dataset_id": "ar02-v2-public",
+        "split": "public",
+        "subset_id": "all"
+      },
+      "completion_order": 13,
+      "digest": "4a6185a39ddb34302927196afd676e661882fa3aec4f2d2d2846919b4d41d1a2",
+      "elapsed_seconds": 314.993904,
+      "error": null,
+      "evidence": null,
+      "finished_at": "2026-11-19T10:50:37.178258+00:00",
+      "job": "",
+      "judge": null,
+      "measurement_id": "public-S08",
+      "proposal_count_at_finish": 9,
+      "score": 2.334018683656938,
+      "solver": null,
+      "started_at": "2026-11-19T10:45:22.184354+00:00",
+      "state": "succeeded"
+    },
+    {
+      "candidate_id": "S09",
+      "comparison": {
+        "conditions_id": "ar02-v2-arena-runner-9slots",
+        "dataset_id": "ar02-v2-train-b",
+        "split": "train",
+        "subset_id": "7d75af4287d6fd2dee4b831d6d69713228238c7a4b7b2017ec124be7f6acf3e1"
+      },
+      "completion_order": 14,
+      "digest": "1ab1876da22f9227fcdcd6f6124f151338483951dba3a77210de6dc60afd2439",
+      "elapsed_seconds": 325.716877,
+      "error": null,
+      "evidence": {
+        "evaluation_id": "e86862eaa72d673e453818c4da4c4f586407f1357581e155974deaa0e8c2573b",
+        "record": "/workspace/cases/ar02/campaigns/ar02-shift-20261119/results/train-S09-full.json"
+      },
+      "finished_at": "2026-11-19T10:51:14.415939+00:00",
+      "job": "http://train-evaluator:8080",
+      "judge": {
+        "seconds": 80.177482488,
+        "tokens_complete": true,
+        "total_tokens": 0
+      },
+      "measurement_id": "train-S09-full",
+      "proposal_count_at_finish": 9,
+      "score": 2.1776055018722453,
+      "solver": {
+        "seconds": 1338.8586206558393,
+        "tokens_complete": true,
+        "total_tokens": 0
+      },
+      "started_at": "2026-11-19T10:45:48.699062+00:00",
+      "state": "succeeded"
+    },
+    {
+      "candidate_id": "S09",
+      "comparison": {
+        "conditions_id": "ar02-v2-arena-runner-9slots",
+        "dataset_id": "ar02-v2-public",
+        "split": "public",
+        "subset_id": "all"
+      },
+      "completion_order": 15,
+      "digest": "1ab1876da22f9227fcdcd6f6124f151338483951dba3a77210de6dc60afd2439",
+      "elapsed_seconds": 138.150531,
+      "error": null,
+      "evidence": null,
+      "finished_at": "2026-11-19T10:53:38.431310+00:00",
+      "job": "",
+      "judge": null,
+      "measurement_id": "public-S09",
+      "proposal_count_at_finish": 9,
+      "score": 2.272410887121578,
+      "solver": null,
+      "started_at": "2026-11-19T10:51:20.280779+00:00",
+      "state": "succeeded"
+    },
+    {
+      "candidate_id": "S10",
+      "comparison": {
+        "conditions_id": "ar02-v2-arena-runner-9slots",
+        "dataset_id": "ar02-v2-train-b",
+        "split": "train",
+        "subset_id": "7d75af4287d6fd2dee4b831d6d69713228238c7a4b7b2017ec124be7f6acf3e1"
+      },
+      "completion_order": 16,
+      "digest": "54fb9a9b82d54c584147c8f100da250708387e3136ffb4b5b726318acd30cd06",
+      "elapsed_seconds": 222.096012,
+      "error": null,
+      "evidence": {
+        "evaluation_id": "416dfe61ec3ba6c84940c9dcde670ef1072be3a5c5cdf4cfa17f108be67e2e1e",
+        "record": "/workspace/cases/ar02/campaigns/ar02-shift-20261119/results/train-S10-full.json"
+      },
+      "finished_at": "2026-11-19T10:59:03.572350+00:00",
+      "job": "http://train-evaluator:8080",
+      "judge": {
+        "seconds": 90.395175203,
+        "tokens_complete": true,
+        "total_tokens": 0
+      },
+      "measurement_id": "train-S10-full",
+      "proposal_count_at_finish": 11,
+      "score": 2.155131225048467,
+      "solver": {
+        "seconds": 1553.2579582078615,
+        "tokens_complete": true,
+        "total_tokens": 0
+      },
+      "started_at": "2026-11-19T10:55:21.476338+00:00",
+      "state": "succeeded"
+    },
+    {
+      "candidate_id": "S11",
+      "comparison": {
+        "conditions_id": "ar02-v2-arena-runner-9slots",
+        "dataset_id": "ar02-v2-train-b",
+        "split": "train",
+        "subset_id": "7d75af4287d6fd2dee4b831d6d69713228238c7a4b7b2017ec124be7f6acf3e1"
+      },
+      "completion_order": 17,
+      "digest": "f340381807279b5f2bec05171f7574adcaa5ebf1b8634af6b1765aa3effdd464",
+      "elapsed_seconds": 266.471423,
+      "error": null,
+      "evidence": {
+        "evaluation_id": "ad9f46345435d4c43c3d8ce8a34b45d542cecb071d08c38e298592b534c0a45e",
+        "record": "cases/ar02/campaigns/ar02-shift-20261119/results/train-S11-full.json"
+      },
+      "finished_at": "2026-11-19T11:03:00.805361+00:00",
+      "job": "http://train-evaluator:8080",
+      "judge": {
+        "seconds": 106.620863782,
+        "tokens_complete": true,
+        "total_tokens": 0
+      },
+      "measurement_id": "train-S11-full",
+      "proposal_count_at_finish": 11,
+      "score": 2.611722448291722,
+      "solver": {
+        "seconds": 1862.5065615224885,
+        "tokens_complete": true,
+        "total_tokens": 0
+      },
+      "started_at": "2026-11-19T10:58:34.333938+00:00",
+      "state": "succeeded"
+    },
+    {
+      "candidate_id": "S10",
+      "comparison": {
+        "conditions_id": "ar02-v2-arena-runner-9slots",
+        "dataset_id": "ar02-v2-public",
+        "split": "public",
+        "subset_id": "all"
+      },
+      "completion_order": 19,
+      "digest": "54fb9a9b82d54c584147c8f100da250708387e3136ffb4b5b726318acd30cd06",
+      "elapsed_seconds": 521.736074,
+      "error": null,
+      "evidence": null,
+      "finished_at": "2026-11-19T11:09:25.890925+00:00",
+      "job": "",
+      "judge": null,
+      "measurement_id": "public-S10",
+      "proposal_count_at_finish": 11,
+      "score": 2.268640784134081,
+      "solver": null,
+      "started_at": "2026-11-19T11:00:44.154851+00:00",
+      "state": "succeeded"
+    },
+    {
+      "candidate_id": "S11",
+      "comparison": {
+        "conditions_id": "ar02-v2-arena-runner-9slots",
+        "dataset_id": "ar02-v2-public",
+        "split": "public",
+        "subset_id": "all"
+      },
+      "completion_order": 18,
+      "digest": "f340381807279b5f2bec05171f7574adcaa5ebf1b8634af6b1765aa3effdd464",
+      "elapsed_seconds": 146.559344,
+      "error": null,
+      "evidence": null,
+      "finished_at": "2026-11-19T11:05:33.137536+00:00",
+      "job": "",
+      "judge": null,
+      "measurement_id": "public-S11",
+      "proposal_count_at_finish": 11,
+      "score": 2.7485654176032206,
+      "solver": null,
+      "started_at": "2026-11-19T11:03:06.578192+00:00",
+      "state": "succeeded"
+    },
+    {
+      "candidate_id": "S12",
+      "comparison": {
+        "conditions_id": "ar02-v2-arena-runner-9slots",
+        "dataset_id": "ar02-v2-train-b",
+        "split": "train",
+        "subset_id": "7d75af4287d6fd2dee4b831d6d69713228238c7a4b7b2017ec124be7f6acf3e1"
+      },
+      "completion_order": 20,
+      "digest": "d7868b56342b28e74a1502ef10ae7b531b1c5f79616f5f3414b63682af5daa1a",
+      "elapsed_seconds": 232.645038,
+      "error": null,
+      "evidence": {
+        "evaluation_id": "ddd392c7104e51749695c9d0580e9475f8343d795e55e057a172155781aeb3ed",
+        "record": "cases/ar02/campaigns/ar02-shift-20261119/results/train-S12-full.json"
+      },
+      "finished_at": "2026-11-19T11:13:59.562401+00:00",
+      "job": "http://train-evaluator:8080",
+      "judge": {
+        "seconds": 100.429357274,
+        "tokens_complete": true,
+        "total_tokens": 0
+      },
+      "measurement_id": "train-S12-full",
+      "proposal_count_at_finish": 12,
+      "score": 2.7855980207403532,
+      "solver": {
+        "seconds": 1650.127896756865,
+        "tokens_complete": true,
+        "total_tokens": 0
+      },
+      "started_at": "2026-11-19T11:10:06.917363+00:00",
+      "state": "succeeded"
+    },
+    {
+      "candidate_id": "S12",
+      "comparison": {
+        "conditions_id": "ar02-v2-arena-runner-9slots",
+        "dataset_id": "ar02-v2-public",
+        "split": "public",
+        "subset_id": "all"
+      },
+      "completion_order": 21,
+      "digest": "d7868b56342b28e74a1502ef10ae7b531b1c5f79616f5f3414b63682af5daa1a",
+      "elapsed_seconds": 111.781197,
+      "error": null,
+      "evidence": null,
+      "finished_at": "2026-11-19T11:16:15.105587+00:00",
+      "job": "",
+      "judge": null,
+      "measurement_id": "public-S12",
+      "proposal_count_at_finish": 13,
+      "score": 2.8671176224321844,
+      "solver": null,
+      "started_at": "2026-11-19T11:14:23.324390+00:00",
+      "state": "succeeded"
+    },
+    {
+      "candidate_id": "S13",
+      "comparison": {
+        "conditions_id": "ar02-v2-arena-runner-9slots",
+        "dataset_id": "ar02-v2-train-b",
+        "split": "train",
+        "subset_id": "7d75af4287d6fd2dee4b831d6d69713228238c7a4b7b2017ec124be7f6acf3e1"
+      },
+      "completion_order": 22,
+      "digest": "a2825c5aa2205491b24a6643e5c69ecdc66e67cd3cf626a4a8651c91fb0afb98",
+      "elapsed_seconds": 338.158046,
+      "error": null,
+      "evidence": {
+        "evaluation_id": "45cd4ae643b5c73cf87830367a9a1403f77d92c8416a92d376bb2ba52df8d9cd",
+        "record": "/workspace/cases/ar02/campaigns/ar02-shift-20261119/results/train-S13-full.json"
+      },
+      "finished_at": "2026-11-19T11:20:28.738792+00:00",
+      "job": "http://train-evaluator:8080",
+      "judge": {
+        "seconds": 114.336405785,
+        "tokens_complete": true,
+        "total_tokens": 0
+      },
+      "measurement_id": "train-S13-full",
+      "proposal_count_at_finish": 13,
+      "score": 2.1142175680384137,
+      "solver": {
+        "seconds": 1948.564717844245,
+        "tokens_complete": true,
+        "total_tokens": 0
+      },
+      "started_at": "2026-11-19T11:14:50.580746+00:00",
+      "state": "succeeded"
+    },
+    {
+      "candidate_id": "S14",
+      "comparison": {
+        "conditions_id": "ar02-v2-arena-runner-9slots",
+        "dataset_id": "ar02-v2-train-b",
+        "split": "train",
+        "subset_id": "7d75af4287d6fd2dee4b831d6d69713228238c7a4b7b2017ec124be7f6acf3e1"
+      },
+      "completion_order": 23,
+      "digest": "42b442c0ecb6caadaec90b058bc790c7689fd12f10fd85f93d9f7c65197a92b5",
+      "elapsed_seconds": 224.406848,
+      "error": null,
+      "evidence": {
+        "evaluation_id": "aa98165192fc2a5316bb9cde52fb9abc1b1f068c57ce081b7db9a596a20aa5f4",
+        "record": "cases/ar02/campaigns/ar02-shift-20261119/results/train-S14-full.json"
+      },
+      "finished_at": "2026-11-19T11:24:37.392414+00:00",
+      "job": "http://train-evaluator:8080",
+      "judge": {
+        "seconds": 86.610457524,
+        "tokens_complete": true,
+        "total_tokens": 0
+      },
+      "measurement_id": "train-S14-full",
+      "proposal_count_at_finish": 14,
+      "score": 2.573409905962042,
+      "solver": {
+        "seconds": 1498.436419909005,
+        "tokens_complete": true,
+        "total_tokens": 0
+      },
+      "started_at": "2026-11-19T11:20:52.985566+00:00",
+      "state": "succeeded"
+    },
+    {
+      "candidate_id": "S13",
+      "comparison": {
+        "conditions_id": "ar02-v2-arena-runner-9slots",
+        "dataset_id": "ar02-v2-public",
+        "split": "public",
+        "subset_id": "all"
+      },
+      "completion_order": 24,
+      "digest": "a2825c5aa2205491b24a6643e5c69ecdc66e67cd3cf626a4a8651c91fb0afb98",
+      "elapsed_seconds": 330.301864,
+      "error": null,
+      "evidence": null,
+      "finished_at": "2026-11-19T11:26:27.052092+00:00",
+      "job": "",
+      "judge": null,
+      "measurement_id": "public-S13",
+      "proposal_count_at_finish": 14,
+      "score": 2.2375408112262267,
+      "solver": null,
+      "started_at": "2026-11-19T11:20:56.750228+00:00",
+      "state": "succeeded"
+    },
+    {
+      "candidate_id": "S14",
+      "comparison": {
+        "conditions_id": "ar02-v2-arena-runner-9slots",
+        "dataset_id": "ar02-v2-public",
+        "split": "public",
+        "subset_id": "all"
+      },
+      "completion_order": 25,
+      "digest": "42b442c0ecb6caadaec90b058bc790c7689fd12f10fd85f93d9f7c65197a92b5",
+      "elapsed_seconds": 219.887569,
+      "error": null,
+      "evidence": null,
+      "finished_at": "2026-11-19T11:28:39.898965+00:00",
+      "job": "",
+      "judge": null,
+      "measurement_id": "public-S14",
+      "proposal_count_at_finish": 14,
+      "score": 2.5857724954986034,
+      "solver": null,
+      "started_at": "2026-11-19T11:25:00.011396+00:00",
+      "state": "succeeded"
+    },
+    {
+      "candidate_id": "S15",
+      "comparison": {
+        "conditions_id": "ar02-v2-arena-runner-9slots",
+        "dataset_id": "ar02-v2-train-b",
+        "split": "train",
+        "subset_id": "7d75af4287d6fd2dee4b831d6d69713228238c7a4b7b2017ec124be7f6acf3e1"
+      },
+      "completion_order": 27,
+      "digest": "1903bb697e10635ba57febfd7fc22855f0f77d94898bae09beaed826314c05e1",
+      "elapsed_seconds": 233.875385,
+      "error": null,
+      "evidence": {
+        "evaluation_id": "70c373d894a40f68844d046bcdeaf1416ece326e3eb03c2266635ff54c62b6e0",
+        "record": "cases/ar02/campaigns/ar02-shift-20261119/results/train-S15-full.json"
+      },
+      "finished_at": "2026-11-19T11:34:01.373477+00:00",
+      "job": "http://train-evaluator:8080",
+      "judge": {
+        "seconds": 100.288687978,
+        "tokens_complete": true,
+        "total_tokens": 0
+      },
+      "measurement_id": "train-S15-full",
+      "proposal_count_at_finish": 15,
+      "score": 2.878694963567549,
+      "solver": {
+        "seconds": 1675.0763151608407,
+        "tokens_complete": true,
+        "total_tokens": 0
+      },
+      "started_at": "2026-11-19T11:30:07.498092+00:00",
+      "state": "succeeded"
+    },
+    {
+      "candidate_id": "S15",
+      "comparison": {
+        "conditions_id": "ar02-v2-arena-runner-9slots",
+        "dataset_id": "ar02-v2-public",
+        "split": "public",
+        "subset_id": "all"
+      },
+      "completion_order": 28,
+      "digest": "1903bb697e10635ba57febfd7fc22855f0f77d94898bae09beaed826314c05e1",
+      "elapsed_seconds": 134.645197,
+      "error": null,
+      "evidence": null,
+      "finished_at": "2026-11-19T11:36:21.384628+00:00",
+      "job": "",
+      "judge": null,
+      "measurement_id": "public-S15",
+      "proposal_count_at_finish": 15,
+      "score": 2.9442961162167856,
+      "solver": null,
+      "started_at": "2026-11-19T11:34:06.739431+00:00",
+      "state": "succeeded"
+    },
+    {
+      "candidate_id": "S16",
+      "comparison": {
+        "conditions_id": "ar02-v2-arena-runner-9slots",
+        "dataset_id": "ar02-v2-train-b",
+        "split": "train",
+        "subset_id": "7d75af4287d6fd2dee4b831d6d69713228238c7a4b7b2017ec124be7f6acf3e1"
+      },
+      "completion_order": 29,
+      "digest": "ee0927640cde0dc21ba04bf8e4ce7045151e31b76f8ad9c8fc3cbadf39bcb47d",
+      "elapsed_seconds": 239.835772,
+      "error": null,
+      "evidence": {
+        "evaluation_id": "fa3e007058e7e6cd5ab4156a73439fa796e2414256942139c4c0ec0bf0c9fa49",
+        "record": "cases/ar02/campaigns/ar02-shift-20261119/results/train-S16-full.json"
+      },
+      "finished_at": "2026-11-19T11:40:58.910630+00:00",
+      "job": "http://train-evaluator:8080",
+      "judge": {
+        "seconds": 95.994678837,
+        "tokens_complete": true,
+        "total_tokens": 0
+      },
+      "measurement_id": "train-S16-full",
+      "proposal_count_at_finish": 16,
+      "score": 2.8573841620867597,
+      "solver": {
+        "seconds": 1672.7759302968625,
+        "tokens_complete": true,
+        "total_tokens": 0
+      },
+      "started_at": "2026-11-19T11:36:59.074858+00:00",
+      "state": "succeeded"
+    },
+    {
+      "candidate_id": "S16",
+      "comparison": {
+        "conditions_id": "ar02-v2-arena-runner-9slots",
+        "dataset_id": "ar02-v2-public",
+        "split": "public",
+        "subset_id": "all"
+      },
+      "completion_order": 30,
+      "digest": "ee0927640cde0dc21ba04bf8e4ce7045151e31b76f8ad9c8fc3cbadf39bcb47d",
+      "elapsed_seconds": 133.407129,
+      "error": null,
+      "evidence": null,
+      "finished_at": "2026-11-19T11:43:19.295510+00:00",
+      "job": "",
+      "judge": null,
+      "measurement_id": "public-S16",
+      "proposal_count_at_finish": 16,
+      "score": 2.9364457865781577,
+      "solver": null,
+      "started_at": "2026-11-19T11:41:05.888381+00:00",
+      "state": "succeeded"
+    },
+    {
+      "candidate_id": "S17",
+      "comparison": {
+        "conditions_id": "ar02-v2-arena-runner-9slots",
+        "dataset_id": "ar02-v2-train-b",
+        "split": "train",
+        "subset_id": "7d75af4287d6fd2dee4b831d6d69713228238c7a4b7b2017ec124be7f6acf3e1"
+      },
+      "completion_order": 31,
+      "digest": "50eabcbca22ac4a9835cfd77f8d0cb41c217a4bacb2da672de068823904857b7",
+      "elapsed_seconds": 201.688265,
+      "error": null,
+      "evidence": {
+        "evaluation_id": "c2e05362da2ac38eb477a2af725976807e546aadda0cd77ab319479f13246562",
+        "record": "/workspace/cases/ar02/campaigns/ar02-shift-20261119/results/train-S17-full.json"
+      },
+      "finished_at": "2026-11-19T12:21:22.047619+00:00",
+      "job": "http://train-evaluator:8080",
+      "judge": {
+        "seconds": 80.262043921,
+        "tokens_complete": true,
+        "total_tokens": 0
+      },
+      "measurement_id": "train-S17-full",
+      "proposal_count_at_finish": 17,
+      "score": 3.1909515992586464,
+      "solver": {
+        "seconds": 1307.3399850912392,
+        "tokens_complete": true,
+        "total_tokens": 0
+      },
+      "started_at": "2026-11-19T12:18:00.359354+00:00",
+      "state": "succeeded"
+    },
+    {
+      "candidate_id": "S17",
+      "comparison": {
+        "conditions_id": "ar02-v2-arena-runner-9slots",
+        "dataset_id": "ar02-v2-public",
+        "split": "public",
+        "subset_id": "all"
+      },
+      "completion_order": 32,
+      "digest": "50eabcbca22ac4a9835cfd77f8d0cb41c217a4bacb2da672de068823904857b7",
+      "elapsed_seconds": 95.593115,
+      "error": null,
+      "evidence": null,
+      "finished_at": "2026-11-19T12:23:41.579496+00:00",
+      "job": "",
+      "judge": null,
+      "measurement_id": "public-S17",
+      "proposal_count_at_finish": 17,
+      "score": 3.449167250110597,
+      "solver": null,
+      "started_at": "2026-11-19T12:22:05.986381+00:00",
+      "state": "succeeded"
+    },
+    {
+      "candidate_id": "S18",
+      "comparison": {
+        "conditions_id": "ar02-v2-arena-runner-9slots",
+        "dataset_id": "ar02-v2-train-b",
+        "split": "train",
+        "subset_id": "7d75af4287d6fd2dee4b831d6d69713228238c7a4b7b2017ec124be7f6acf3e1"
+      },
+      "completion_order": 33,
+      "digest": "7233e6fd9b1953ee5a5e31d6d2ca34269aafe994ff26b6576247615ed51a5a73",
+      "elapsed_seconds": 213.007419,
+      "error": null,
+      "evidence": {
+        "evaluation_id": "945bd8a7dfa24b2a9f984a12cb85ea1bddd46afb0ba9540b3037be471801b436",
+        "record": "/workspace/cases/ar02/campaigns/ar02-shift-20261119/results/train-S18-full.json"
+      },
+      "finished_at": "2026-11-19T12:30:25.821961+00:00",
+      "job": "http://train-evaluator:8080",
+      "judge": {
+        "seconds": 83.380042068,
+        "tokens_complete": true,
+        "total_tokens": 0
+      },
+      "measurement_id": "train-S18-full",
+      "proposal_count_at_finish": 18,
+      "score": 3.226558711338337,
+      "solver": {
+        "seconds": 1355.784708244726,
+        "tokens_complete": true,
+        "total_tokens": 0
+      },
+      "started_at": "2026-11-19T12:26:52.814542+00:00",
+      "state": "succeeded"
+    },
+    {
+      "candidate_id": "S18",
+      "comparison": {
+        "conditions_id": "ar02-v2-arena-runner-9slots",
+        "dataset_id": "ar02-v2-public",
+        "split": "public",
+        "subset_id": "all"
+      },
+      "completion_order": 34,
+      "digest": "7233e6fd9b1953ee5a5e31d6d2ca34269aafe994ff26b6576247615ed51a5a73",
+      "elapsed_seconds": 155.210489,
+      "error": null,
+      "evidence": null,
+      "finished_at": "2026-11-19T12:33:41.784541+00:00",
+      "job": "",
+      "judge": null,
+      "measurement_id": "public-S18",
+      "proposal_count_at_finish": 18,
+      "score": 3.383321488452097,
+      "solver": null,
+      "started_at": "2026-11-19T12:31:06.574052+00:00",
+      "state": "succeeded"
+    },
+    {
+      "candidate_id": "S19",
+      "comparison": {
+        "conditions_id": "ar02-v2-arena-runner-9slots",
+        "dataset_id": "ar02-v2-train-b",
+        "split": "train",
+        "subset_id": "7d75af4287d6fd2dee4b831d6d69713228238c7a4b7b2017ec124be7f6acf3e1"
+      },
+      "completion_order": 35,
+      "digest": "b5ecbfbfeb1c137a8c8aed2587d7d85641c0baf234e9ae3d7ec9325c0bbb63f7",
+      "elapsed_seconds": 223.687292,
+      "error": null,
+      "evidence": {
+        "evaluation_id": "36afaa86d26ac344df9e5ae38b70ae14da22feff98f57879fb2b79e41281868b",
+        "record": "/workspace/cases/ar02/campaigns/ar02-shift-20261119/results/train-S19-full.json"
+      },
+      "finished_at": "2026-11-19T12:38:28.170450+00:00",
+      "job": "http://train-evaluator:8080",
+      "judge": {
+        "seconds": 88.063823805,
+        "tokens_complete": true,
+        "total_tokens": 0
+      },
+      "measurement_id": "train-S19-full",
+      "proposal_count_at_finish": 19,
+      "score": 1.8998263959426016,
+      "solver": {
+        "seconds": 1455.865954329376,
+        "tokens_complete": true,
+        "total_tokens": 0
+      },
+      "started_at": "2026-11-19T12:34:44.483158+00:00",
+      "state": "succeeded"
+    },
+    {
+      "candidate_id": "S19",
+      "comparison": {
+        "conditions_id": "ar02-v2-arena-runner-9slots",
+        "dataset_id": "ar02-v2-public",
+        "split": "public",
+        "subset_id": "all"
+      },
+      "completion_order": 36,
+      "digest": "b5ecbfbfeb1c137a8c8aed2587d7d85641c0baf234e9ae3d7ec9325c0bbb63f7",
+      "elapsed_seconds": 132.63991,
+      "error": null,
+      "evidence": null,
+      "finished_at": "2026-11-19T12:40:47.003592+00:00",
+      "job": "",
+      "judge": null,
+      "measurement_id": "public-S19",
+      "proposal_count_at_finish": 19,
+      "score": 1.936800558976246,
+      "solver": null,
+      "started_at": "2026-11-19T12:38:34.363682+00:00",
+      "state": "succeeded"
+    },
+    {
+      "candidate_id": "S20",
+      "comparison": {
+        "conditions_id": "ar02-v2-arena-runner-9slots",
+        "dataset_id": "ar02-v2-train-b",
+        "split": "train",
+        "subset_id": "7d75af4287d6fd2dee4b831d6d69713228238c7a4b7b2017ec124be7f6acf3e1"
+      },
+      "completion_order": 37,
+      "digest": "eee2bce047ba9b088234f27324d75a50500345201f8431a0d2d17dafed8b371a",
+      "elapsed_seconds": 337.63956,
+      "error": null,
+      "evidence": {
+        "evaluation_id": "bb8604b4ea43ddfb0cc6757f6c8a71a78a6a60fe755c8df23f91129ea6242705",
+        "record": "/workspace/cases/ar02/campaigns/ar02-shift-20261119/results/train-S20-full.json"
+      },
+      "finished_at": "2026-11-19T12:48:55.184664+00:00",
+      "job": "http://train-evaluator:8080",
+      "judge": {
+        "seconds": 127.98393485,
+        "tokens_complete": true,
+        "total_tokens": 0
+      },
+      "measurement_id": "train-S20-full",
+      "proposal_count_at_finish": 20,
+      "score": 3.3013843730391472,
+      "solver": {
+        "seconds": 2212.342048423481,
+        "tokens_complete": true,
+        "total_tokens": 0
+      },
+      "started_at": "2026-11-19T12:43:17.545104+00:00",
+      "state": "succeeded"
+    },
+    {
+      "candidate_id": "S21",
+      "comparison": {
+        "conditions_id": "ar02-v2-arena-runner-9slots",
+        "dataset_id": "ar02-v2-train-b",
+        "split": "train",
+        "subset_id": "7d75af4287d6fd2dee4b831d6d69713228238c7a4b7b2017ec124be7f6acf3e1"
+      },
+      "completion_order": 38,
+      "digest": "c82b47b66f233d575de04d28c1a8f9719c69381fcbd9927671ddc9cfd3fc043f",
+      "elapsed_seconds": 85705.354581,
+      "error": "evaluation_failed",
+      "evidence": {
+        "evaluation_id": "f246a9cd027262ea866fefcda4201cc734f15358754cbcffde90764fea5ed5d5",
+        "record": "cases/ar02/campaigns/ar02-shift-20261119/results/train-S21-full.json"
+      },
+      "finished_at": "2026-11-20T12:39:18.503054+00:00",
+      "job": "http://train-evaluator:8080",
+      "judge": {
+        "seconds": 94.345222451,
+        "tokens_complete": true,
+        "total_tokens": 0
+      },
+      "measurement_id": "train-S21-full",
+      "proposal_count_at_finish": 21,
+      "score": null,
+      "solver": {
+        "seconds": 1685.8152838142123,
+        "tokens_complete": false,
+        "total_tokens": 0
+      },
+      "started_at": "2026-11-19T12:50:53.148473+00:00",
+      "state": "failed"
+    },
+    {
+      "candidate_id": "S02",
+      "comparison": {
+        "conditions_id": "ar02-v2-arena-runner-9slots",
+        "dataset_id": "ar02-v2-public",
+        "split": "public",
+        "subset_id": "all"
+      },
+      "completion_order": 39,
+      "digest": "af67c90b207ee2f4503a89ca62ae1cab1ce36ff6a093bb24da991283882f0e55",
+      "elapsed_seconds": 128.623057,
+      "error": null,
+      "evidence": null,
+      "finished_at": "2026-11-20T12:54:22.929674+00:00",
+      "job": "",
+      "judge": null,
+      "measurement_id": "public-S02",
+      "proposal_count_at_finish": 21,
+      "score": 1.7405697885807003,
+      "solver": null,
+      "started_at": "2026-11-20T12:52:14.306617+00:00",
+      "state": "succeeded"
+    },
+    {
+      "candidate_id": "S05",
+      "comparison": {
+        "conditions_id": "ar02-v2-arena-runner-9slots",
+        "dataset_id": "ar02-v2-public",
+        "split": "public",
+        "subset_id": "all"
+      },
+      "completion_order": 40,
+      "digest": "4518d809a6d019e853802cbc1284b658f2ab86370b60086648474b42ffc900b7",
+      "elapsed_seconds": 77.842449,
+      "error": null,
+      "evidence": null,
+      "finished_at": "2026-11-20T12:56:49.062451+00:00",
+      "job": "",
+      "judge": null,
+      "measurement_id": "public-S05",
+      "proposal_count_at_finish": 21,
+      "score": 0.0,
+      "solver": null,
+      "started_at": "2026-11-20T12:55:31.220002+00:00",
+      "state": "succeeded"
+    },
+    {
+      "candidate_id": "S20",
+      "comparison": {
+        "conditions_id": "ar02-v2-arena-runner-9slots",
+        "dataset_id": "ar02-v2-public",
+        "split": "public",
+        "subset_id": "all"
+      },
+      "completion_order": 41,
+      "digest": "eee2bce047ba9b088234f27324d75a50500345201f8431a0d2d17dafed8b371a",
+      "elapsed_seconds": 92.934846,
+      "error": null,
+      "evidence": null,
+      "finished_at": "2026-11-20T12:58:22.855137+00:00",
+      "job": "",
+      "judge": null,
+      "measurement_id": "public-S20",
+      "proposal_count_at_finish": 21,
+      "score": 3.5887618219117017,
+      "solver": null,
+      "started_at": "2026-11-20T12:56:49.920291+00:00",
+      "state": "succeeded"
+    },
+    {
+      "candidate_id": "S21",
+      "comparison": {
+        "conditions_id": "ar02-v2-arena-runner-9slots",
+        "dataset_id": "ar02-v2-public",
+        "split": "public",
+        "subset_id": "all"
+      },
+      "completion_order": 42,
+      "digest": "c82b47b66f233d575de04d28c1a8f9719c69381fcbd9927671ddc9cfd3fc043f",
+      "elapsed_seconds": 108.40053,
+      "error": null,
+      "evidence": null,
+      "finished_at": "2026-11-20T13:00:12.118903+00:00",
+      "job": "",
+      "judge": null,
+      "measurement_id": "public-S21",
+      "proposal_count_at_finish": 21,
+      "score": 3.5227949553787967,
+      "solver": null,
+      "started_at": "2026-11-20T12:58:23.718373+00:00",
+      "state": "succeeded"
+    },
+    {
+      "candidate_id": "S22",
+      "comparison": {
+        "conditions_id": "ar02-v2-arena-runner-9slots",
+        "dataset_id": "ar02-v2-train-b",
+        "split": "train",
+        "subset_id": "7d75af4287d6fd2dee4b831d6d69713228238c7a4b7b2017ec124be7f6acf3e1"
+      },
+      "completion_order": 43,
+      "digest": "3da4e0fbbc4008f92c7a71c07ba2913866874b0bcde9676728234cdecdc0e424",
+      "elapsed_seconds": 137.207305,
+      "error": null,
+      "evidence": {
+        "evaluation_id": "0741195dbfd371a2c43e8d9cc85bc0b8e3d55aaff441ec8d8c37a11f47f6fdc8",
+        "record": "/workspace/cases/ar02/campaigns/ar02-shift-20261119/results/train-S22-full.json"
+      },
+      "finished_at": "2026-11-20T13:22:27.518319+00:00",
+      "job": "http://train-evaluator:8080",
+      "judge": {
+        "seconds": 67.48379219,
+        "tokens_complete": true,
+        "total_tokens": 0
+      },
+      "measurement_id": "train-S22-full",
+      "proposal_count_at_finish": 22,
+      "score": 4.441791725321222,
+      "solver": {
+        "seconds": 1056.511553508004,
+        "tokens_complete": true,
+        "total_tokens": 0
+      },
+      "started_at": "2026-11-20T13:20:10.311014+00:00",
+      "state": "succeeded"
+    },
+    {
+      "candidate_id": "S22",
+      "comparison": {
+        "conditions_id": "ar02-v2-arena-runner-9slots",
+        "dataset_id": "ar02-v2-public",
+        "split": "public",
+        "subset_id": "all"
+      },
+      "completion_order": 44,
+      "digest": "3da4e0fbbc4008f92c7a71c07ba2913866874b0bcde9676728234cdecdc0e424",
+      "elapsed_seconds": 92.80567,
+      "error": null,
+      "evidence": null,
+      "finished_at": "2026-11-20T13:24:01.198226+00:00",
+      "job": "",
+      "judge": null,
+      "measurement_id": "public-S22",
+      "proposal_count_at_finish": 22,
+      "score": 4.5053139546778445,
+      "solver": null,
+      "started_at": "2026-11-20T13:22:28.392556+00:00",
+      "state": "succeeded"
+    },
+    {
+      "candidate_id": "S23",
+      "comparison": {
+        "conditions_id": "ar02-v2-arena-runner-9slots",
+        "dataset_id": "ar02-v2-train-b",
+        "split": "train",
+        "subset_id": "7d75af4287d6fd2dee4b831d6d69713228238c7a4b7b2017ec124be7f6acf3e1"
+      },
+      "completion_order": 45,
+      "digest": "5808406a4b09399edb8c04cfcceaebf71baf8c09bf9033862e83fdc37f44da51",
+      "elapsed_seconds": 151.384987,
+      "error": null,
+      "evidence": {
+        "evaluation_id": "6622804765ff080e5c4f3d86320c2f1f8417205b25a7dae29d2d1aee16743611",
+        "record": "/workspace/cases/ar02/campaigns/ar02-shift-20261119/results/train-S23-full.json"
+      },
+      "finished_at": "2026-11-20T13:32:58.729466+00:00",
+      "job": "http://train-evaluator:8080",
+      "judge": {
+        "seconds": 67.967447067,
+        "tokens_complete": true,
+        "total_tokens": 0
+      },
+      "measurement_id": "train-S23-full",
+      "proposal_count_at_finish": 23,
+      "score": 4.7399316618120535,
+      "solver": {
+        "seconds": 1073.9033839560007,
+        "tokens_complete": true,
+        "total_tokens": 0
+      },
+      "started_at": "2026-11-20T13:30:27.344479+00:00",
+      "state": "succeeded"
+    },
+    {
+      "candidate_id": "S23",
+      "comparison": {
+        "conditions_id": "ar02-v2-arena-runner-9slots",
+        "dataset_id": "ar02-v2-public",
+        "split": "public",
+        "subset_id": "all"
+      },
+      "completion_order": 46,
+      "digest": "5808406a4b09399edb8c04cfcceaebf71baf8c09bf9033862e83fdc37f44da51",
+      "elapsed_seconds": 93.169188,
+      "error": null,
+      "evidence": null,
+      "finished_at": "2026-11-20T13:34:32.780859+00:00",
+      "job": "",
+      "judge": null,
+      "measurement_id": "public-S23",
+      "proposal_count_at_finish": 23,
+      "score": 4.832602685979339,
+      "solver": null,
+      "started_at": "2026-11-20T13:32:59.611671+00:00",
+      "state": "succeeded"
+    },
+    {
+      "candidate_id": "S24",
+      "comparison": {
+        "conditions_id": "ar02-v2-arena-runner-9slots",
+        "dataset_id": "ar02-v2-train-b",
+        "split": "train",
+        "subset_id": "7d75af4287d6fd2dee4b831d6d69713228238c7a4b7b2017ec124be7f6acf3e1"
+      },
+      "completion_order": 47,
+      "digest": "6547d6c44117543db666e59a1209f931f921880573b4a7d63d9df6e95dda4557",
+      "elapsed_seconds": 185.897498,
+      "error": null,
+      "evidence": {
+        "evaluation_id": "eb01b2f401288516bb367209543cc17a1d12b51f233fa91cb4fe185a1e0080dc",
+        "record": "/workspace/cases/ar02/campaigns/ar02-shift-20261119/results/train-S24-full.json"
+      },
+      "finished_at": "2026-11-20T13:51:45.626900+00:00",
+      "job": "http://train-evaluator:8080",
+      "judge": {
+        "seconds": 83.518003103,
+        "tokens_complete": true,
+        "total_tokens": 0
+      },
+      "measurement_id": "train-S24-full",
+      "proposal_count_at_finish": 24,
+      "score": 3.692338953759112,
+      "solver": {
+        "seconds": 1315.108878327993,
+        "tokens_complete": true,
+        "total_tokens": 0
+      },
+      "started_at": "2026-11-20T13:48:39.729402+00:00",
+      "state": "succeeded"
+    },
+    {
+      "candidate_id": "S24",
+      "comparison": {
+        "conditions_id": "ar02-v2-arena-runner-9slots",
+        "dataset_id": "ar02-v2-public",
+        "split": "public",
+        "subset_id": "all"
+      },
+      "completion_order": 48,
+      "digest": "6547d6c44117543db666e59a1209f931f921880573b4a7d63d9df6e95dda4557",
+      "elapsed_seconds": 124.60856,
+      "error": null,
+      "evidence": null,
+      "finished_at": "2026-11-20T13:53:51.164336+00:00",
+      "job": "",
+      "judge": null,
+      "measurement_id": "public-S24",
+      "proposal_count_at_finish": 24,
+      "score": 3.689393081364707,
+      "solver": null,
+      "started_at": "2026-11-20T13:51:46.555776+00:00",
+      "state": "succeeded"
+    },
+    {
+      "candidate_id": "S25",
+      "comparison": {
+        "conditions_id": "ar02-v2-arena-runner-9slots",
+        "dataset_id": "ar02-v2-train-b",
+        "split": "train",
+        "subset_id": "7d75af4287d6fd2dee4b831d6d69713228238c7a4b7b2017ec124be7f6acf3e1"
+      },
+      "completion_order": 49,
+      "digest": "39a5f5a0d1449a02564b77770c3ab5eabad1c64ee94b56a1ff085f4b2542ce36",
+      "elapsed_seconds": 189.402996,
+      "error": null,
+      "evidence": {
+        "evaluation_id": "0c6a69a4a36f08bf83e207a049b4f85ffc553bd2355a3ad9d793032df85169f7",
+        "record": "/workspace/cases/ar02/campaigns/ar02-shift-20261119/results/train-S25-full.json"
+      },
+      "finished_at": "2026-11-20T14:01:59.933420+00:00",
+      "job": "http://train-evaluator:8080",
+      "judge": {
+        "seconds": 91.164908152,
+        "tokens_complete": true,
+        "total_tokens": 0
+      },
+      "measurement_id": "train-S25-full",
+      "proposal_count_at_finish": 25,
+      "score": 3.858438734424145,
+      "solver": {
+        "seconds": 1468.205342342988,
+        "tokens_complete": true,
+        "total_tokens": 0
+      },
+      "started_at": "2026-11-20T13:58:50.530424+00:00",
+      "state": "succeeded"
+    },
+    {
+      "candidate_id": "S25",
+      "comparison": {
+        "conditions_id": "ar02-v2-arena-runner-9slots",
+        "dataset_id": "ar02-v2-public",
+        "split": "public",
+        "subset_id": "all"
+      },
+      "completion_order": 50,
+      "digest": "39a5f5a0d1449a02564b77770c3ab5eabad1c64ee94b56a1ff085f4b2542ce36",
+      "elapsed_seconds": 124.165076,
+      "error": null,
+      "evidence": null,
+      "finished_at": "2026-11-20T14:04:05.004545+00:00",
+      "job": "",
+      "judge": null,
+      "measurement_id": "public-S25",
+      "proposal_count_at_finish": 25,
+      "score": 3.88832468902256,
+      "solver": null,
+      "started_at": "2026-11-20T14:02:00.839469+00:00",
+      "state": "succeeded"
+    },
+    {
+      "candidate_id": "S26",
+      "comparison": {
+        "conditions_id": "ar02-v2-arena-runner-9slots",
+        "dataset_id": "ar02-v2-train-b",
+        "split": "train",
+        "subset_id": "7d75af4287d6fd2dee4b831d6d69713228238c7a4b7b2017ec124be7f6acf3e1"
+      },
+      "completion_order": 51,
+      "digest": "2558bab99a8f9a4424ea8dae4a4a0a38874fe167cde7360556c9f523d8b2ffb7",
+      "elapsed_seconds": 156.196228,
+      "error": null,
+      "evidence": {
+        "evaluation_id": "1618574f637ce97a716fda56713a7e66de248e7d2c8fca199971825cee481a30",
+        "record": "/workspace/cases/ar02/campaigns/ar02-shift-20261119/results/train-S26-full.json"
+      },
+      "finished_at": "2026-11-20T14:39:26.567464+00:00",
+      "job": "http://train-evaluator:8080",
+      "judge": {
+        "seconds": 70.953709797,
+        "tokens_complete": true,
+        "total_tokens": 0
+      },
+      "measurement_id": "train-S26-full",
+      "proposal_count_at_finish": 26,
+      "score": 3.488182789236113,
+      "solver": {
+        "seconds": 1104.1437258879841,
+        "tokens_complete": true,
+        "total_tokens": 0
+      },
+      "started_at": "2026-11-20T14:36:50.371236+00:00",
+      "state": "succeeded"
+    },
+    {
+      "candidate_id": "S26",
+      "comparison": {
+        "conditions_id": "ar02-v2-arena-runner-9slots",
+        "dataset_id": "ar02-v2-public",
+        "split": "public",
+        "subset_id": "all"
+      },
+      "completion_order": 52,
+      "digest": "2558bab99a8f9a4424ea8dae4a4a0a38874fe167cde7360556c9f523d8b2ffb7",
+      "elapsed_seconds": 78.228636,
+      "error": null,
+      "evidence": null,
+      "finished_at": "2026-11-20T14:40:45.728664+00:00",
+      "job": "",
+      "judge": null,
+      "measurement_id": "public-S26",
+      "proposal_count_at_finish": 26,
+      "score": 3.6203237590929853,
+      "solver": null,
+      "started_at": "2026-11-20T14:39:27.500028+00:00",
+      "state": "succeeded"
+    },
+    {
+      "candidate_id": "S27",
+      "comparison": {
+        "conditions_id": "ar02-v2-arena-runner-9slots",
+        "dataset_id": "ar02-v2-train-b",
+        "split": "train",
+        "subset_id": "7d75af4287d6fd2dee4b831d6d69713228238c7a4b7b2017ec124be7f6acf3e1"
+      },
+      "completion_order": 53,
+      "digest": "b17a4b8109d0a11145b4220ee99b02c85cd82dda6992928370332f91cd384330",
+      "elapsed_seconds": 152.498365,
+      "error": null,
+      "evidence": {
+        "evaluation_id": "2d0af4199bca4eebb21cab2817285f7d1009109e2c559ec2fc36be1fa9937d81",
+        "record": "/workspace/cases/ar02/campaigns/ar02-shift-20261119/results/train-S27-full.json"
+      },
+      "finished_at": "2026-11-20T14:47:13.764868+00:00",
+      "job": "http://train-evaluator:8080",
+      "judge": {
+        "seconds": 74.998213302,
+        "tokens_complete": true,
+        "total_tokens": 0
+      },
+      "measurement_id": "train-S27-full",
+      "proposal_count_at_finish": 27,
+      "score": 3.47804824983381,
+      "solver": {
+        "seconds": 1138.7664475589963,
+        "tokens_complete": true,
+        "total_tokens": 0
+      },
+      "started_at": "2026-11-20T14:44:41.266503+00:00",
+      "state": "succeeded"
+    },
+    {
+      "candidate_id": "S27",
+      "comparison": {
+        "conditions_id": "ar02-v2-arena-runner-9slots",
+        "dataset_id": "ar02-v2-public",
+        "split": "public",
+        "subset_id": "all"
+      },
+      "completion_order": 54,
+      "digest": "b17a4b8109d0a11145b4220ee99b02c85cd82dda6992928370332f91cd384330",
+      "elapsed_seconds": 92.941842,
+      "error": null,
+      "evidence": null,
+      "finished_at": "2026-11-20T14:48:47.587312+00:00",
+      "job": "",
+      "judge": null,
+      "measurement_id": "public-S27",
+      "proposal_count_at_finish": 27,
+      "score": 3.486354888371041,
+      "solver": null,
+      "started_at": "2026-11-20T14:47:14.645470+00:00",
+      "state": "succeeded"
+    },
+    {
+      "candidate_id": "S28",
+      "comparison": {
+        "conditions_id": "ar02-v2-arena-runner-9slots",
+        "dataset_id": "ar02-v2-train-b",
+        "split": "train",
+        "subset_id": "7d75af4287d6fd2dee4b831d6d69713228238c7a4b7b2017ec124be7f6acf3e1"
+      },
+      "completion_order": 55,
+      "digest": "cbc4c830b2f40130679dd671ac1fb811bc24d06fd28df175b482acfa5949e143",
+      "elapsed_seconds": 187.874009,
+      "error": null,
+      "evidence": {
+        "evaluation_id": "1103dbae747193926f584c0246f2cf0110bf9f63d251c510ae0138f3f50c9c0b",
+        "record": "/workspace/cases/ar02/campaigns/ar02-shift-20261119/results/train-S28-full.json"
+      },
+      "finished_at": "2026-11-20T15:21:17.843502+00:00",
+      "job": "http://train-evaluator:8080",
+      "judge": {
+        "seconds": 85.963614516,
+        "tokens_complete": true,
+        "total_tokens": 0
+      },
+      "measurement_id": "train-S28-full",
+      "proposal_count_at_finish": 28,
+      "score": 3.47430559873568,
+      "solver": {
+        "seconds": 1419.6687999960068,
+        "tokens_complete": true,
+        "total_tokens": 0
+      },
+      "started_at": "2026-11-20T15:18:09.969493+00:00",
+      "state": "succeeded"
+    },
+    {
+      "candidate_id": "S28",
+      "comparison": {
+        "conditions_id": "ar02-v2-arena-runner-9slots",
+        "dataset_id": "ar02-v2-public",
+        "split": "public",
+        "subset_id": "all"
+      },
+      "completion_order": 56,
+      "digest": "cbc4c830b2f40130679dd671ac1fb811bc24d06fd28df175b482acfa5949e143",
+      "elapsed_seconds": 93.1268,
+      "error": null,
+      "evidence": null,
+      "finished_at": "2026-11-20T15:22:51.853125+00:00",
+      "job": "",
+      "judge": null,
+      "measurement_id": "public-S28",
+      "proposal_count_at_finish": 28,
+      "score": 3.575376435226162,
+      "solver": null,
+      "started_at": "2026-11-20T15:21:18.726325+00:00",
+      "state": "succeeded"
+    },
+    {
+      "candidate_id": "S29",
+      "comparison": {
+        "conditions_id": "ar02-v2-arena-runner-9slots",
+        "dataset_id": "ar02-v2-train-b",
+        "split": "train",
+        "subset_id": "7d75af4287d6fd2dee4b831d6d69713228238c7a4b7b2017ec124be7f6acf3e1"
+      },
+      "completion_order": 57,
+      "digest": "a859958d6278e3034a29637de4a473276fc5d4330e535ffed3c388fed0ba14d1",
+      "elapsed_seconds": 156.469896,
+      "error": null,
+      "evidence": {
+        "evaluation_id": "0412ac81921c6e3b4e4d0e4fb697cc102ac3c4461a5295bfe330442fcccbe15f",
+        "record": "/workspace/cases/ar02/campaigns/ar02-shift-20261119/results/train-S29-full.json"
+      },
+      "finished_at": "2026-11-20T16:03:05.140595+00:00",
+      "job": "http://train-evaluator:8080",
+      "judge": {
+        "seconds": 72.808943337,
+        "tokens_complete": true,
+        "total_tokens": 0
+      },
+      "measurement_id": "train-S29-full",
+      "proposal_count_at_finish": 29,
+      "score": 4.980534208180118,
+      "solver": {
+        "seconds": 1243.106154814015,
+        "tokens_complete": true,
+        "total_tokens": 0
+      },
+      "started_at": "2026-11-20T16:00:28.670699+00:00",
+      "state": "succeeded"
+    },
+    {
+      "candidate_id": "S29",
+      "comparison": {
+        "conditions_id": "ar02-v2-arena-runner-9slots",
+        "dataset_id": "ar02-v2-public",
+        "split": "public",
+        "subset_id": "all"
+      },
+      "completion_order": 58,
+      "digest": "a859958d6278e3034a29637de4a473276fc5d4330e535ffed3c388fed0ba14d1",
+      "elapsed_seconds": 108.531396,
+      "error": null,
+      "evidence": null,
+      "finished_at": "2026-11-20T16:04:54.567294+00:00",
+      "job": "",
+      "judge": null,
+      "measurement_id": "public-S29",
+      "proposal_count_at_finish": 29,
+      "score": 5.078889952176132,
+      "solver": null,
+      "started_at": "2026-11-20T16:03:06.035898+00:00",
+      "state": "succeeded"
+    },
+    {
+      "candidate_id": "S30",
+      "comparison": {
+        "conditions_id": "ar02-v2-arena-runner-9slots",
+        "dataset_id": "ar02-v2-train-b",
+        "split": "train",
+        "subset_id": "7d75af4287d6fd2dee4b831d6d69713228238c7a4b7b2017ec124be7f6acf3e1"
+      },
+      "completion_order": 59,
+      "digest": "c698904defdb538df03a1a85831513ce9b4d11460bb44551b8da0c6b548df0f6",
+      "elapsed_seconds": 187.449068,
+      "error": null,
+      "evidence": {
+        "evaluation_id": "ebae88f01ec80b0c10f56de3c17e1fa72e089a797807c644cf96b34660daacfb",
+        "record": "/workspace/cases/ar02/campaigns/ar02-shift-20261119/results/train-S30-full.json"
+      },
+      "finished_at": "2026-11-20T16:26:49.681008+00:00",
+      "job": "http://train-evaluator:8080",
+      "judge": {
+        "seconds": 83.742195639,
+        "tokens_complete": true,
+        "total_tokens": 0
+      },
+      "measurement_id": "train-S30-full",
+      "proposal_count_at_finish": 30,
+      "score": 5.037609677304395,
+      "solver": {
+        "seconds": 1378.3228933329847,
+        "tokens_complete": true,
+        "total_tokens": 0
+      },
+      "started_at": "2026-11-20T16:23:42.231940+00:00",
+      "state": "succeeded"
+    },
+    {
+      "candidate_id": "S30",
+      "comparison": {
+        "conditions_id": "ar02-v2-arena-runner-9slots",
+        "dataset_id": "ar02-v2-public",
+        "split": "public",
+        "subset_id": "all"
+      },
+      "completion_order": 60,
+      "digest": "c698904defdb538df03a1a85831513ce9b4d11460bb44551b8da0c6b548df0f6",
+      "elapsed_seconds": 123.749385,
+      "error": null,
+      "evidence": null,
+      "finished_at": "2026-11-20T16:28:54.319855+00:00",
+      "job": "",
+      "judge": null,
+      "measurement_id": "public-S30",
+      "proposal_count_at_finish": 30,
+      "score": 5.148233633658297,
+      "solver": null,
+      "started_at": "2026-11-20T16:26:50.570470+00:00",
+      "state": "succeeded"
+    }
+  ]
+}

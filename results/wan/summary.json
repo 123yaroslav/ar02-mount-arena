@@ -1,68 +1,286 @@
 {
- "eu": {
-  "rtt_ms": 176,
-  "phases": {
-   "walk": {
-    "baseline": 86.51,
-    "s24": 0.74,
-    "s24wb": 0.72
+ "sites": {
+  "eu": {
+   "rtt_ms": 176,
+   "phases": {
+    "walk": {
+     "baseline": {
+      "seconds": 86.513,
+      "work_seconds": 86.5,
+      "connect_seconds": 0.013,
+      "match": true,
+      "messages": 491
+     },
+     "s24": {
+      "seconds": 0.736,
+      "work_seconds": 0.015,
+      "connect_seconds": 0.721,
+      "match": true,
+      "messages": 2
+     },
+     "s24wb": {
+      "seconds": 0.717,
+      "work_seconds": 0.022,
+      "connect_seconds": 0.695,
+      "match": true,
+      "messages": 2
+     }
+    },
+    "grep": {
+     "baseline": {
+      "seconds": 212.377,
+      "work_seconds": 212.364,
+      "connect_seconds": 0.013,
+      "match": true,
+      "messages": 1122
+     },
+     "s24": {
+      "seconds": 27.04,
+      "work_seconds": 26.345,
+      "connect_seconds": 0.695,
+      "match": true,
+      "messages": 125
+     },
+     "s24wb": {
+      "seconds": 35.753,
+      "work_seconds": 35.03,
+      "connect_seconds": 0.723,
+      "match": true,
+      "messages": 125
+     }
+    },
+    "small_reads": {
+     "baseline": {
+      "seconds": 14.088,
+      "work_seconds": 14.071,
+      "connect_seconds": 0.017,
+      "match": true,
+      "messages": 61
+     },
+     "s24": {
+      "seconds": 6.436,
+      "work_seconds": 5.657,
+      "connect_seconds": 0.779,
+      "match": true,
+      "messages": 32
+     },
+     "s24wb": {
+      "seconds": 6.89,
+      "work_seconds": 6.124,
+      "connect_seconds": 0.766,
+      "match": true,
+      "messages": 32
+     }
+    },
+    "big_file": {
+     "baseline": {
+      "seconds": 20.27,
+      "work_seconds": 20.254,
+      "connect_seconds": 0.016,
+      "match": true,
+      "messages": 78
+     },
+     "s24": {
+      "seconds": 4.199,
+      "work_seconds": 3.451,
+      "connect_seconds": 0.748,
+      "match": true,
+      "messages": 6
+     },
+     "s24wb": {
+      "seconds": 2.679,
+      "work_seconds": 1.968,
+      "connect_seconds": 0.711,
+      "match": true,
+      "messages": 6
+     }
+    },
+    "writes": {
+     "baseline": {
+      "seconds": 23.074,
+      "work_seconds": 23.058,
+      "connect_seconds": 0.016,
+      "match": true,
+      "messages": 126
+     },
+     "s24": {
+      "seconds": 22.711,
+      "work_seconds": 21.986,
+      "connect_seconds": 0.725,
+      "match": true,
+      "messages": 125
+     },
+     "s24wb": {
+      "seconds": 2.716,
+      "work_seconds": 1.9,
+      "connect_seconds": 0.816,
+      "match": true,
+      "messages": 64
+     }
+    }
    },
-   "grep": {
-    "baseline": 212.38,
-    "s24": 27.04,
-    "s24wb": 35.75
+   "speedup": {
+    "s24": {
+     "walk": 117.5,
+     "grep": 7.9,
+     "small_reads": 2.2,
+     "big_file": 4.8,
+     "writes": 1.0
+    },
+    "s24wb": {
+     "walk": 120.7,
+     "grep": 5.9,
+     "small_reads": 2.0,
+     "big_file": 7.6,
+     "writes": 8.5
+    }
    },
-   "small_reads": {
-    "baseline": 14.09,
-    "s24": 6.44,
-    "s24wb": 6.89
+   "geomean": {
+    "s24": 6.3,
+    "s24wb": 9.9
    },
-   "big_file": {
-    "baseline": 20.27,
-    "s24": 4.2,
-    "s24wb": 2.68
-   },
-   "writes": {
-    "baseline": 23.07,
-    "s24": 22.71,
-    "s24wb": 2.72
-   }
+   "all_match": true
   },
-  "s24_geomean": 6.3,
-  "s24wb_geomean": 9.9,
-  "all_match": true
- },
- "us": {
-  "rtt_ms": 360,
-  "phases": {
-   "walk": {
-    "baseline": 176.9,
-    "s24": 1.16,
-    "s24wb": 1.27
+  "us": {
+   "rtt_ms": 360,
+   "phases": {
+    "walk": {
+     "baseline": {
+      "seconds": 176.897,
+      "work_seconds": 176.88,
+      "connect_seconds": 0.017,
+      "match": true,
+      "messages": 491
+     },
+     "s24": {
+      "seconds": 1.159,
+      "work_seconds": 0.02,
+      "connect_seconds": 1.139,
+      "match": true,
+      "messages": 2
+     },
+     "s24wb": {
+      "seconds": 1.271,
+      "work_seconds": 0.021,
+      "connect_seconds": 1.25,
+      "match": true,
+      "messages": 2
+     }
+    },
+    "grep": {
+     "baseline": {
+      "seconds": 579.393,
+      "work_seconds": 579.378,
+      "connect_seconds": 0.015,
+      "match": true,
+      "messages": 1122
+     },
+     "s24": {
+      "seconds": 56.277,
+      "work_seconds": 54.887,
+      "connect_seconds": 1.39,
+      "match": true,
+      "messages": 125
+     },
+     "s24wb": {
+      "seconds": 51.45,
+      "work_seconds": 50.178,
+      "connect_seconds": 1.272,
+      "match": true,
+      "messages": 125
+     }
+    },
+    "small_reads": {
+     "baseline": {
+      "seconds": 24.918,
+      "work_seconds": 24.906,
+      "connect_seconds": 0.012,
+      "match": true,
+      "messages": 61
+     },
+     "s24": {
+      "seconds": 12.448,
+      "work_seconds": 11.225,
+      "connect_seconds": 1.223,
+      "match": true,
+      "messages": 32
+     },
+     "s24wb": {
+      "seconds": 13.522,
+      "work_seconds": 12.467,
+      "connect_seconds": 1.055,
+      "match": true,
+      "messages": 32
+     }
+    },
+    "big_file": {
+     "baseline": {
+      "seconds": 54.503,
+      "work_seconds": 54.489,
+      "connect_seconds": 0.014,
+      "match": true,
+      "messages": 78
+     },
+     "s24": {
+      "seconds": 7.52,
+      "work_seconds": 6.311,
+      "connect_seconds": 1.209,
+      "match": true,
+      "messages": 6
+     },
+     "s24wb": {
+      "seconds": 6.163,
+      "work_seconds": 5.132,
+      "connect_seconds": 1.031,
+      "match": true,
+      "messages": 6
+     }
+    },
+    "writes": {
+     "baseline": {
+      "seconds": 54.029,
+      "work_seconds": 54.016,
+      "connect_seconds": 0.013,
+      "match": true,
+      "messages": 126
+     },
+     "s24": {
+      "seconds": 45.064,
+      "work_seconds": 43.997,
+      "connect_seconds": 1.067,
+      "match": true,
+      "messages": 125
+     },
+     "s24wb": {
+      "seconds": 10.206,
+      "work_seconds": 9.113,
+      "connect_seconds": 1.093,
+      "match": true,
+      "messages": 64
+     }
+    }
    },
-   "grep": {
-    "baseline": 579.39,
-    "s24": 56.28,
-    "s24wb": 51.45
+   "speedup": {
+    "s24": {
+     "walk": 152.6,
+     "grep": 10.3,
+     "small_reads": 2.0,
+     "big_file": 7.2,
+     "writes": 1.2
+    },
+    "s24wb": {
+     "walk": 139.2,
+     "grep": 11.3,
+     "small_reads": 1.8,
+     "big_file": 8.8,
+     "writes": 5.3
+    }
    },
-   "small_reads": {
-    "baseline": 24.92,
-    "s24": 12.45,
-    "s24wb": 13.52
+   "geomean": {
+    "s24": 7.7,
+    "s24wb": 10.6
    },
-   "big_file": {
-    "baseline": 54.5,
-    "s24": 7.52,
-    "s24wb": 6.16
-   },
-   "writes": {
-    "baseline": 54.03,
-    "s24": 45.06,
-    "s24wb": 10.21
-   }
-  },
-  "s24_geomean": 7.7,
-  "s24wb_geomean": 10.6,
-  "all_match": true
+   "all_match": true
+  }
  }
 }

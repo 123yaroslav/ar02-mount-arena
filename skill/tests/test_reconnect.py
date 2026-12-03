@@ -37,6 +37,7 @@ class Proxy:
         self.is_up.set()
         self.blackhole = False
         self.partition = False  # данные пропадают в обе стороны, соединение не закрывается
+        self.stalled = False  # данные ждут в прокси и доходят потом, как повтор TCP после заминки
         threading.Thread(target=self._accept, daemon=True).start()
 
     def _accept(self) -> None:
@@ -62,6 +63,8 @@ class Proxy:
                     break
                 if (upstream and self.blackhole) or self.partition:
                     continue
+                while self.stalled:
+                    time.sleep(0.01)
                 b.sendall(data)
         except OSError:
             pass
@@ -94,6 +97,7 @@ class Proxy:
     def up(self) -> None:
         self.blackhole = False
         self.partition = False
+        self.stalled = False
         self.is_up.set()
 
     def close(self) -> None:

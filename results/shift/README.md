@@ -7,8 +7,10 @@
 | [curve-public.json](curve-public.json) | кривая лучшего public, выгрузка штатной командой арены `evaluator.search curve`. AUC 99,93, покрытие 30 из 30 |
 | [curve.png](curve.png) | та же кривая, точки public и train каждого решения |
 | [compare.png](compare.png) | три кампании на одном графике, `scripts/compare_campaigns.py` |
-| [solutions.md](solutions.md) | train, public и private всех 30 решений по записям исследователя и private-серии |
+| [export.json](export.json) | журнал кампании целиком, выгрузка штатной командой `evaluator.search export`. Решения, родители, гипотезы, все 60 замеров |
+| [solutions.md](solutions.md) | родитель, train, public и private всех 30 решений и ветка по записям исследователя. Родители и оценки сверены с журналом |
 | [private.json](private.json) | private-серия четырех финалистов, разбивка по видам работы и задержке сети |
 | [research-usage.json](research-usage.json) | токены и вызовы модели по двум запускам исследователя |
+| [lineage.png](lineage.png) | родословная всех 30 решений по журналу, `scripts/campaign_report.py` |
 
-Полная выгрузка журнала и картинка родословной будут добавлены после восстановления Docker на машине оператора, журнал лежит на томе `ar02-search-r3`. Родители решений есть в журнале, в таблице выше их нет.
+Docker Desktop на машине оператора не стартует после обновления macOS. Поэтому файл журнала `search.sqlite3` я прочитал с диска Docker утилитой `debugfs` в режиме только чтения и выгрузил штатной командой арены. Целостность базы проверена, кривая из этого журнала совпала с [curve-public.json](curve-public.json) байт в байт.

@@ -133,6 +133,11 @@ class ServeSession:
     Номер useq едет в каждом pong, так мост знает, какие правки уже учтены в его буфере.
     Перед досылкой журнала мост спрашивает, менял ли человек пути после этих номеров, и
     сервер сохраняет версию агента рядом с файлом, если менял.
+
+    Перед каждой мутацией мост шлет base, номер последней правки человека, которую он
+    видел. Сервер хранит его по соединению и сверяет каждую мутацию сессии, см. RealFS.
+    Это закрывает короткую заминку связи без переподключения. Запись агента ждет в TCP,
+    человек тем временем правит файл, и запись приходит уже после его правки.
     """
 
     def __init__(self, root: str, listen: tuple[str, int], protocol: str = "s24",
@@ -150,6 +155,9 @@ class ServeSession:
         self.useq = 0
         self.last_user: dict[str, int] = {}
         self.conflicts_saved = 0
+        self.known: dict[Conn, int] = {}  # номер правки человека, известный мосту, по соединению
+        self.diverted_now: list[str] = []  # пути, чьи мутации ушли в копию за текущую рамку
+        self.fs.on_divert = self._diverted
         self.watcher = make_watcher(self.fs.root, self._changed, watcher)
         import selectors
 
@@ -173,17 +181,22 @@ class ServeSession:
             return
         server = self.server_cls(env, self.fs, {"read_only": self.read_only, "staleness_seconds": 1.0})
         env.obj = server
-        conn.on_message = lambda frame: self._dispatch(server, frame)
+        conn.on_message = lambda frame: self._dispatch(conn, server, frame)
         conn.on_close = lambda: self._closed(conn)
         conn.pong_extra = lambda: self.useq
         conn.on_ctrl = lambda obj: self._ctrl(conn, obj)
         self.sessions[conn] = server
         log.info("сессия началась, всего %d", len(self.sessions))
-        conn.ctrl({"t": "hello", "inst": self.inst})
+        conn.ctrl({"t": "hello", "inst": self.inst, "watch_delay": round(self.watcher.max_delay, 3)})
         server.on_start()
 
     def _ctrl(self, conn: Conn, obj: dict) -> None:
         kind, rid = obj.get("t"), obj.get("id")
+        if kind == "base":
+            # после перезапуска serve старые номера ничего не значат, считаем с нуля
+            seq = obj.get("seq")
+            self.known[conn] = int(seq) if obj.get("inst") == self.inst and seq is not None else 0
+            return
         if kind == "guard":
             changed = sorted({path for path, inst, seq in obj.get("pairs", [])
                               if inst != self.inst or self.last_user.get(path, 0) > (seq if seq is not None else -1)})
@@ -202,14 +215,29 @@ class ServeSession:
                 log.warning("конфликт в %s, правка человека сохранена, версия агента в %s", obj["path"], saved)
             conn.ctrl({"t": "conflict", "id": rid, "saved": saved, "error": error})
 
-    def _dispatch(self, server, frame: bytes) -> None:
+    def _dispatch(self, conn: Conn, server, frame: bytes) -> None:
         self.fs.writer = id(server)
+        known = self.known.get(conn)
+        if known is not None:
+            self.fs.guard = lambda path: self.last_user.get(path, 0) > known
+        self.diverted_now = []
         try:
             server.on_message(frame)
         finally:
             self.fs.writer = None
+            self.fs.guard = None
+        for path, saved, kind in self.diverted_now:
+            # ответ ok уже ушел, теперь клиент должен забыть свою версию пути
+            server.on_local_change(path)
+            conn.ctrl({"t": "diverted", "path": path, "saved": saved, "op": kind})
+
+    def _diverted(self, path: str, saved: str | None, kind: str) -> None:
+        if saved:
+            self.conflicts_saved += 1
+        self.diverted_now.append((path, saved, kind))
 
     def _closed(self, conn: Conn) -> None:
+        self.known.pop(conn, None)
         if self.sessions.pop(conn, None) is not None:
             log.info("сессия закончилась, осталось %d", len(self.sessions))
 
@@ -217,12 +245,16 @@ class ServeSession:
         self.loop.call_soon_threadsafe(lambda: self._notify(path))
 
     def _notify(self, path: str) -> None:
-        if not self.fs.is_own_any(path):
+        human = not self.fs.is_own_any(path)
+        if human:
             self.useq += 1
             self.last_user[path] = self.useq
-        for server in list(self.sessions.values()):
+        for conn, server in list(self.sessions.items()):
             if not self.fs.is_own(path, id(server)):
                 server.on_local_change(path)
+            if human:
+                # сразу за уведомлением, чтобы мост не ждал pong и не слал устаревший base
+                conn.ctrl({"t": "useq", "seq": self.useq})
 
     def run(self) -> None:
         self.watcher.start()
@@ -284,6 +316,7 @@ class Bridge:
     RETRY = {"stat", "listdir", "read", "flush"}
     PING_EVERY = 0.25
     LEASE = 0.9  # окно свежести 1 с минус задержка watcher 0,05 с и запас
+    MIN_LEASE = 0.3  # короче нельзя, ping идет раз в 0,25 с
     SILENCE = 5.0
     ALREADY = {"mkdir": "EEXIST", "unlink": "ENOENT", "rmdir": "ENOENT", "rename": "ENOENT"}
 
@@ -320,10 +353,15 @@ class Bridge:
             self.journal = self.jfile.load()
         self.jids = itertools.count(max([op.get("_jid", 0) for op in self.journal] + [0]) + 1)
         self.server_inst: str | None = None
+        self.lease_window = self.LEASE  # уточняется по задержке watcher из hello сервера
         self.useq_seen = 0  # номер последней правки человека, учтенной в буфере
+        self.base_sent: tuple | None = None  # последний base, отправленный серверу
         self.ctrl_seq = itertools.count(1)
         self.ctrl_wait: dict[int, object] = {}
         self.conflicts = 0
+        self.failed_deliveries = 0  # отложенные мутации, в которых сервер отказал
+        self.unreported_failures: list = []  # еще не отданы агенту ошибкой flush
+        self.fail_lock = threading.Lock()
         self.conflict_files: list[str] = []
         self.connected = threading.Event()
         self.closed = threading.Event()
@@ -388,6 +426,28 @@ class Bridge:
             if self.server_inst is not None and obj.get("inst") != self.server_inst:
                 log.warning("сервер перезапускался, номера правок начались заново")
             self.server_inst = obj.get("inst")
+            # Чем дольше сервер замечает правку, тем короче аренда. Иначе правка, которую
+            # опрос заметил через 0,3 с, могла бы прийти позже окна свежести 1 с.
+            delay = float(obj.get("watch_delay", 0.05))
+            self.lease_window = max(self.MIN_LEASE, min(self.LEASE, 0.95 - delay))
+            if 0.95 - delay < self.MIN_LEASE:
+                log.warning("сервер замечает правки за %.2f с, свежесть за 1 с не гарантирована, "
+                            "поставьте watchdog на стороне serve", delay)
+            elif self.lease_window < self.LEASE:
+                log.info("сервер замечает правки за %.2f с, аренда %.2f с", delay, self.lease_window)
+            return
+        if obj.get("t") == "useq":
+            self.useq_seen = max(self.useq_seen, int(obj.get("seq") or 0))
+            return
+        if obj.get("t") == "diverted":
+            # мутация пришла на сервер позже правки человека, которую агент не видел
+            self.conflicts += 1
+            if obj.get("saved"):
+                self.conflict_files.append(obj["saved"])
+                log.warning("человек менял %s, правка человека цела, версия агента в %s",
+                            obj.get("path"), obj["saved"])
+            else:
+                log.warning("человек менял %s, %s агента пропущен", obj.get("path"), obj.get("op"))
             return
         cb = self.ctrl_wait.pop(obj.get("id"), None)
         if cb is not None:
@@ -462,10 +522,23 @@ class Bridge:
         client.on_message(data)
 
     def _watch_delivery(self, client) -> None:
-        """Журнал s24wb пустеет, когда сервер подтвердил все отложенные мутации."""
+        """Журнал s24wb пустеет, когда сервер подтвердил все отложенные мутации.
+
+        Если сервер отказал в отложенной мутации (у человека кончилось место, он удалил
+        каталог или запретил запись), агент уже получил ok, вернуть его нельзя. Мост пишет
+        предупреждение, считает отказ в stats и отдает EIO на ближайший flush, то есть на
+        fsync агента. Так потеря записи не проходит молча.
+        """
         done = client._async_done
 
         def wrapped(req, header):
+            path = (client.async_reqs.get(req) or (None, 0))[0]
+            if not header.get("ok"):
+                with self.fail_lock:
+                    self.failed_deliveries += 1
+                    self.unreported_failures.append((path, header.get("error")))
+                log.warning("отложенная запись %s не дошла до пользователя, сервер ответил %s",
+                            path, header.get("error"))
             done(req, header)
             if not client.async_reqs and client is self.client and self.connected.is_set():
                 self._journal_clear()
@@ -490,6 +563,7 @@ class Bridge:
             self._replay(gen)
 
         self.futures[op_id] = _Callback(back)
+        self._send_base(op)
         self.inflight[op_id] = op
         self.client.on_op(op_id, _public(op))
 
@@ -533,7 +607,7 @@ class Bridge:
             return
         for older in [k for k in self.pings if k < seq]:
             del self.pings[older]
-        self.lease_until = max(self.lease_until, sent + self.LEASE)
+        self.lease_until = max(self.lease_until, sent + self.lease_window)
         if self.queued and self.connected.is_set() and self._leased():
             pending, self.queued = sorted(self.queued), []
             for op_id, op in pending:
@@ -617,8 +691,23 @@ class Bridge:
         if op["op"] in MUTATING and "_base" not in op:
             # какие правки человека агент уже мог видеть, для сверки при досылке
             op["_base"] = [self.server_inst, self.useq_seen]
+        self._send_base(op)
         self.inflight[op_id] = op
         self.client.on_op(op_id, _public(op))
+
+    def _send_base(self, op: dict) -> None:
+        """Перед мутацией сервер узнает, какие правки человека видел мост, когда агент ее сделал.
+
+        base идет по тому же соединению перед рамкой мутации, клиент протокола шлет
+        мутацию сразу в on_op. Сервер сверяет с ним каждую мутацию, см. ServeSession.
+        """
+        base = op.get("_base")
+        if base is None or self.conn is None:
+            return
+        key = (self.gen, base[0], base[1])
+        if key != self.base_sent:
+            self.base_sent = key
+            self.conn.ctrl({"t": "base", "inst": base[0], "seq": base[1]})
 
     def _reply(self, gen: int, op_id: int, result: dict) -> None:
         if gen != self.gen:
@@ -670,6 +759,11 @@ class Bridge:
         except concurrent.futures.TimeoutError:
             self.futures.pop(op_id, None)
             result = {"ok": False, "error": "EIO"}
+        if op["op"] == "flush" and result.get("ok"):
+            with self.fail_lock:
+                lost, self.unreported_failures = self.unreported_failures, []
+            if lost:
+                result = {"ok": False, "error": "EIO"}  # fsync узнает, что запись не дошла
         if self.trace is not None:
             self._record(op, result, t0)
         if result.get("ok") and op["op"] in MUTATING:
@@ -709,6 +803,7 @@ class Bridge:
                 "bytes_out": conn.bytes_out, "bytes_in": conn.bytes_in,
                 "reconnects": self.reconnects, "replayed": self.replayed, "lease_waits": self.lease_waits,
                 "conflicts": self.conflicts, "journal": len(self.journal) + len(self.pending_replay),
+                "failed_deliveries": self.failed_deliveries,
                 **(self.client.pre.stats() if isinstance(getattr(self.client, "pre", None), BoundedPrefixes) else {})}
 
     def close(self) -> None:

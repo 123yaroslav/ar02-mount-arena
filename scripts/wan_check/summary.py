@@ -1,7 +1,8 @@
 """Сводка замеров по интернету. Задержку сети считает по протоколу без памяти на обходе
-папки, там каждое действие это ровно один запрос туда и обратно.
+папки, там каждое действие это ровно один запрос туда и обратно. Время каждой работы
+берется вместе с подключением со списком всех файлов, каждая работа шла в своей сессии.
 
-summary.py results/wan/wan.jsonl
+summary.py results/wan/wan.jsonl results/wan/summary.json
 """
 
 from __future__ import annotations
@@ -27,21 +28,27 @@ for site in sites:
         for ph in phases:
             r = last.get((site, p, ph))
             if r:
-                table[ph][p] = {"seconds": r["seconds"], "match": r["match"], "messages": r["messages_out"]}
+                total = r["seconds"] + r.get("connect_seconds", 0.0)
+                table[ph][p] = {"seconds": round(total, 3), "work_seconds": r["seconds"],
+                                "connect_seconds": r.get("connect_seconds", 0.0), "match": r["match"],
+                                "messages": r["messages_out"]}
     speed = {}
     for ph in phases:
         b = table[ph].get("baseline")
         for p in protos:
             if p != "baseline" and b and p in table[ph]:
-                speed.setdefault(p, {})[ph] = round(b["seconds"] / max(table[ph][p]["seconds"], 1e-3), 1)
+                speed.setdefault(p, {})[ph] = b["seconds"] / max(table[ph][p]["seconds"], 1e-3)
     geo = {p: round(math.exp(sum(math.log(v) for v in s.values()) / len(s)), 1) for p, s in speed.items() if s}
+    speed = {p: {ph: round(v, 1) for ph, v in s.items()} for p, s in speed.items()}
     out["sites"][site] = {"rtt_ms": round(rtt) if rtt else None, "phases": table, "speedup": speed, "geomean": geo,
                           "all_match": all(v["match"] for ph in table.values() for v in ph.values())}
-print(json.dumps(out, ensure_ascii=False, indent=1))
+if len(sys.argv) > 2:
+    with open(sys.argv[2], "w") as f:
+        json.dump(out, f, ensure_ascii=False, indent=1)
 for site, s in out["sites"].items():
     print(f"\n{site}, задержка около {s['rtt_ms']} мс, вывод совпал везде: {s['all_match']}")
     print("| фаза | " + " | ".join(protos) + " |")
     for ph in phases:
         cells = [f"{s['phases'][ph][p]['seconds']:.1f} с" if p in s['phases'][ph] else "" for p in protos]
         print(f"| {ph} | " + " | ".join(cells) + " |")
-    print("ускорение над без памяти", s["speedup"], "среднее геометрическое", s["geomean"])
+    print("ускорение над без памяти с учетом подключения", s["speedup"], "среднее геометрическое", s["geomean"])

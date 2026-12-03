@@ -59,7 +59,8 @@
       "file": "у оператора, вне репозитория",
       "generated": "2026-11-06",
       "sha256": "40f3b9239692b16dcd227be074cd0769e68c176a95bf7a340e11d79066db1d50",
-      "evaluated": false,
+      "evaluated": true,
+      "evaluations": ["2026-11-13 private-серия ar02-main-20261112 и замер классического протокола оператором", "2026-11-19 private-серия ar02-repeat-20261118", "2026-11-20 private-серия ar02-shift-20261119"],
       "previous_sha256": "cfabc259ad06ece499dd9b8fdc31acbd22ecdb1cf89668418152f3a6c97246d4"
     }
   },

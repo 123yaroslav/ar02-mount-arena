@@ -7,9 +7,10 @@
 #
 # conflict. Пока связи нет, пользователь сам правит note.txt. Связь возвращается. Ждем, что
 #   у пользователя осталась его версия, а версия агента лежит рядом в note.txt.agent-conflict-*.
-# crash. Пока связи нет, процесс mount убивается через kill -9. Связь возвращается, mount
-#   запускается заново с тем же журналом. Ждем, что запись агента дошла. Для сравнения тот
-#   же сценарий с --journal none, там запись теряется.
+# crash. Пока связи нет, процесс mount убивается через kill -9, а его сокеты сбрасываются
+#   через ss -K, как при перезапуске песочницы. Связь возвращается, mount запускается заново
+#   с тем же журналом. Ждем, что запись агента дошла. Для сравнения тот же сценарий с
+#   --journal none, там запись теряется.
 #
 # Итог по каждому сценарию это строка JSONL.
 # scripts/linux_check/conflict.sh <out.jsonl>
@@ -28,6 +29,16 @@ qdisc() { # сторона, потери в процентах
   docker exec "$1" tc qdisc change dev eth0 root netem delay 50ms loss "$2"% rate 15mbit
 }
 
+wait_mount() { # без таймаута скрипт висел бы вечно, если mount не поднялся
+  for _ in $(seq 300); do
+    docker exec "$CLI" mountpoint -q /work 2>/dev/null && return 0
+    sleep 0.2
+  done
+  echo "mount не поднялся за 60 с" >&2
+  docker exec "$CLI" sh -c 'cat /tmp/mount*.log' >&2 || true
+  exit 1
+}
+
 start() { # журнал: путь или none
   docker rm -f "$SRV" "$CLI" >/dev/null 2>&1 || true
   docker run -d --name "$SRV" --network "$NET" --cap-add NET_ADMIN "$IMAGE" sh -c \
@@ -39,7 +50,7 @@ start() { # журнал: путь или none
     "tc qdisc add dev eth0 root netem delay 50ms rate 15mbit && sleep infinity" >/dev/null
   mount_cmd="python /skill/scripts/mount.py -v mount --server $SRV:7070 --mountpoint /work --protocol s24wb --op-timeout 90 --journal $1"
   docker exec -d "$CLI" sh -c "$mount_cmd > /tmp/mount.log 2>&1"
-  until docker exec "$CLI" mountpoint -q /work 2>/dev/null; do sleep 0.2; done
+  wait_mount
   docker exec "$CLI" cat /work/pkg/note.txt >/dev/null  # агент прочитал файл, буфер теплый
   sleep 1
 }
@@ -95,11 +106,20 @@ for journal in /tmp/journal.jsonl none; do
   start "$journal"
   cut_and_write
   sleep 1
-  docker exec "$CLI" sh -c 'pkill -9 -f "mount.py -v mount" ; sleep 0.5 ; fusermount -u -z /work || true'
+  docker exec "$CLI" sh -c 'pkill -9 -f "[m]ount.py -v mount" ; sleep 0.5 ; fusermount -u -z /work || true'
+  if docker exec "$CLI" pgrep -f "[m]ount.py -v mount" >/dev/null; then
+    echo "процесс mount пережил kill -9" >&2
+    exit 1
+  fi
+  # Ядро держит неотправленные байты убитого процесса и досылает их само, когда связь
+  # вернется. Сбрасываем и эти сокеты, как при перезапуске песочницы, иначе запись
+  # доходила бы и без журнала.
+  srv_ip=$(docker exec "$CLI" getent hosts "$SRV" | awk '{print $1}')
+  docker exec "$CLI" ss -K dst "$srv_ip" >/dev/null
   qdisc "$SRV" 0
   qdisc "$CLI" 0
   docker exec -d "$CLI" sh -c "python /skill/scripts/mount.py -v mount --server $SRV:7070 --mountpoint /work --protocol s24wb --op-timeout 90 --journal $journal > /tmp/mount2.log 2>&1"
-  until docker exec "$CLI" mountpoint -q /work 2>/dev/null; do sleep 0.2; done
+  wait_mount
   sleep 5
   report crash "$journal"
   docker rm -f "$SRV" "$CLI" >/dev/null

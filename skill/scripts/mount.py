@@ -170,7 +170,7 @@ def main() -> None:
     b.add_argument("--bandwidth", type=float, default=50)
     b.add_argument("--trees", type=int, default=1)
     b.add_argument("--seed", type=int, default=2026)
-    b.add_argument("--protocols", default="baseline,s24", help="через запятую: baseline, classic, s24")
+    b.add_argument("--protocols", default="baseline,s24", help="через запятую: baseline, classic, s24, s24wb")
     b.set_defaults(func=cmd_bench)
 
     a = p.parse_args()
