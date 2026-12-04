@@ -33,6 +33,31 @@ Baseline, классический протокол и решения трех �
 
 Третья кампания `ar02-shift-20261119` это бонус B-5.3. Она стартует от классического протокола и ищет на новом train с другим сидом, public, private и метрика прежние. Прошла 19-20.11.2026, 30 решений за 8,5 часа в двух запусках. AUC по public 99,93, лучший public 5,15, private победителя S30 5,94. Описание всего дерева с уведомлениями она не нашла и развивала сверку версий, которую дал старт. Разбор в [evolution.md](docs/evolution.md#третья-кампания), выгрузки и сравнение трех кривых в [results/shift](results/shift), кампания в [case/campaigns/ar02-shift-20261119](case/campaigns/ar02-shift-20261119).
 
+## Отчет, результаты и трейсы
+
+| Что | Где |
+|---|---|
+| Отчет | разбор эволюции [evolution.md](docs/evolution.md), решение и проверки вне симулятора [solution.md](docs/solution.md), итог основной кампании [report.md](case/campaigns/ar02-main-20261112/report.md), слайды [slides-final.pdf](docs/slides-final.pdf) и текст выступления [talk-final.md](docs/talk-final.md) |
+| Private | [основная кампания](results/main/private.json), [повтор](results/repeat/private.json), [третья](results/shift/private.json) |
+| Журналы арены | выгрузки штатной командой арены, [основная](results/main/export.json), [повтор](results/repeat/export.json), [третья](results/shift/export.json). В каждой записи гипотеза исследователя, изменение, родители, баллы и ресурсы. Код финалистов в [finalists](case/campaigns/ar02-main-20261112/finalists) |
+| Кривые и родословные | [results/main](results/main), [results/repeat](results/repeat), [results/shift](results/shift) |
+| Трасса протокола | каждое сообщение S24 на примере с поиском при 80 мс, [trace-s24-t00-grep.json](results/main/trace-s24-t00-grep.json). По ней сделан слайд со сценарием по шагам |
+| Трасса настоящего агента | 68 899 операций Hermes через монтирование, [mount-trace.jsonl](results/skill/agent-logs/mount-trace.jsonl), ее проигрыш в симуляторе [replay.json](results/skill/replay.json) |
+| Ход агента в демо | каждый вызов инструмента и итог программной проверки, [demo-0412](results/skill/demo-0412) |
+| Проверки вне симулятора | [Linux с FUSE](results/linux), [интернет](results/wan/summary.json), [агент Hermes](results/skill/agent-0312), шум, абляция и свежие деревья в [results/checks](results/checks) |
+
+## Демо
+
+Агент Hermes на модели курса получает задачу обычным текстом, сам монтирует папку навыком и решает ее. Потом программа проверяет ответ, а человек и агент правят файлы с двух сторон. Сервер и агент работают в разных контейнерах и видят друг друга только по сети. Нужны Docker и ключ OpenRouter в `~/.ar02/openrouter.key`, прогон занимает около 2 минут и стоит меньше цента.
+
+```bash
+skill/tests/agent/demo.sh                                       # две задачи, проверка и правки в обе стороны
+skill/tests/agent/demo.sh --one                                 # только первая задача и правки
+OUT=results/skill/demo-0412/demo.jsonl skill/tests/agent/demo.sh   # сохранить итог проверок и ход агента
+```
+
+Образ харнеса `arena-hermes:local` собирается из интеграции арены, `docker build -f integrations/hermes/Dockerfile -t arena-hermes:local .` в ее репозитории. На macOS 26 Docker Desktop 4.44 у меня не стартует без пароля администратора, демо и проверки на Linux шли через colima.
+
 ## Материалы по требованиям курса
 
 Где лежит ответ на каждый пункт задания B. Статус по чекпоинтам в [checkpoints.md](docs/checkpoints.md), ответы на вопросы ЧП2 простыми словами в [cp2-answers.md](docs/cp2-answers.md).
@@ -53,7 +78,7 @@ Baseline, классический протокол и решения трех �
 | B-6.5 | переобучение, train, public и private | [evolution.md](docs/evolution.md#переобучение-и-шум), [свежие деревья](results/checks/fresh-trees.json) |
 | B-6.6 | результат на private | [evolution.md](docs/evolution.md#private), [private.json](results/main/private.json), таблица выше |
 | B-7 | экспертиза | [solution.md](docs/solution.md), проверка [на Linux](docs/solution.md#на-настоящем-linux), [по интернету](docs/solution.md#по-настоящему-интернету) и [нагрузкой агента](docs/solution.md#нагрузка-настоящего-агента) |
-| B-8 | навык и проверка агентом | [SKILL.md](skill/SKILL.md), [requirements.txt](skill/requirements.txt), [тесты и задачи для агента](skill/tests/README.md), [результат агента](results/skill/agent-check.jsonl) |
+| B-8 | навык и проверка агентом | [SKILL.md](skill/SKILL.md), [requirements.txt](skill/requirements.txt), [тесты и задачи для агента](skill/tests/README.md), [результат агента](results/skill/agent-check.jsonl), [демо](#демо) и [его прогон 04.12](results/skill/demo-0412) |
 | B-9 | рассказ | [слайды](docs/slides-final.pdf), [текст выступления](docs/talk-final.md), [план и вопросы](docs/talk.md) |
 
 ## Как это устроено
@@ -111,10 +136,12 @@ RATE=5mbit LOSS=1 scripts/linux_check/run.sh results/linux/check-t03-slow-lease.
 scripts/linux_check/outage.sh results/linux/outage.jsonl "s24 s24wb" 30 && python3 scripts/linux_check/outage_summary.py results/linux/outage.jsonl   # полный обрыв
 uv run python scripts/wan_check/bench.py --server IP:PORT --protocol s24wb --token-file token --site eu --out results/wan/wan.jsonl   # по интернету, serve на сервере
 uv run python scripts/wan_check/summary.py results/wan/wan.jsonl results/wan/summary.json > results/wan/summary.txt
-uv run --with pytest pytest skill/tests -q                                                      # навык на S24 по TCP на диске, обрыв связи, аренда свежести, предел памяти и журнал записей, 23 теста и 1 пропуск
+uv run --with pytest pytest skill/tests -q                                                      # навык на S24 по TCP на диске, обрыв связи, аренда свежести, предел памяти и журнал записей, 26 тестов и 1 пропуск
 AR02_PROTOCOL=s24wb uv run --with pytest pytest skill/tests -q                                  # то же для s24wb, протокола по умолчанию, 27 тестов
 skill/tests/agent/run_agent.sh results/skill/agent-check.jsonl                                  # агент Hermes, нужны Docker и ключ OpenRouter
+skill/tests/agent/demo.sh                                                                       # демо для защиты, тот же агент с выводом каждого шага
 uv run python scripts/replay_agent_trace.py results/skill/agent-logs/mount-trace.jsonl results/skill/replay.json
+uv run python scripts/trace_messages.py train-t00-grep-rtt80-loss1 case/campaigns/ar02-main-20261112/finalists/S24 results/main/trace-s24-t00-grep.json   # трасса сообщений S24 для слайда со сценарием
 uv run python scripts/campaign_report.py --export results/main/export.json --curve results/main/curve-public.json --out results/main --train-data case/dataset/train.jsonl
 uv run python scripts/campaign_report.py --export results/repeat/export.json --curve results/repeat/curve-public.json --out results/repeat --train-data case/dataset/train.jsonl
 uv run python scripts/compare_campaigns.py --curve "первая кампания=results/main/curve-public.json" --curve "повтор=results/repeat/curve-public.json" --out results/repeat/compare.png

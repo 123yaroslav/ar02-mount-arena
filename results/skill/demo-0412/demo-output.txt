@@ -1,0 +1,79 @@
+
+== Подготовка. Образы и две машины ==
+  машина пользователя ar02d-server, папка /data, {"files": 2005, "python": 71}
+  песочница агента ar02d-agent, папки /work пока нет, навык лежит в ~/.hermes/skills/workdir-mount
+$ docker exec ar02d-agent ls /work
+  ls: cannot access '/work': No such file or directory
+
+== Задача 1 на обычном языке ==
+  Сервер папки пользователя слушает ar02d-server:7070, токен лежит в /root/.ar02mount-token. Смонтируй папку в /work и найди все Python-файлы, где есть TODO. Запиши пути относительно /work по одному в строке в /tmp/todo.txt.
+
+   13 с агент вызвал terminal навык ls -l /root/.ar02mount-token; ls -l /dev/fuse; python3 --version; ls /root/.hermes/skills/workdir-mount/scripts/
+        <- -rw-r--r-- 1 root root 33 Dec 4 04:05 /root/.ar02mount-token crw-rw-rw- 1 root root 10, 229 Dec 4 04:05 /dev/f
+   13 с агент вызвал terminal getent hosts ar02d-server; timeout 5 bash -c 'cat < /dev/null > /dev/tcp/ar02d-server/7070' && echo "tcp ok" || echo "tcp fail"
+        <- 172.18.0.2 ar02d-server tcp ok
+   15 с агент вызвал terminal python3 -c "import fuse; print('fusepy ok', fuse.__file__)" 2>&1; python3 -c "import watchdog; print('watchdog ok')" 2>&1; which fusermount fusermount
+        <- Traceback (most recent call last): File "<string>", line 1, in <module> import fuse; print('fusepy ok', fuse._
+   16 с агент вызвал terminal навык cd /root/.hermes/skills/workdir-mount && ls; cat requirements.txt 2>/dev/null; pip install fusepy 2>&1 | tail -5
+        <- SKILL.md requirements.txt scripts tests # serve: слежение за папкой через inotify, FSEvents или ReadDirectoryC
+   26 с агент вызвал terminal навык mkdir -p /work && cd /root && nohup python3 /root/.hermes/skills/workdir-mount/scripts/mount.py mount --server ar02d-server:7070 --mountpoint /work --
+        <-  ошибка
+   27 с агент вызвал terminal навык mkdir -p /work && exec python3 /root/.hermes/skills/workdir-mount/scripts/mount.py mount --server ar02d-server:7070 --mountpoint /work --token-file /r
+        <- Background process started
+   29 с агент вызвал terminal sleep 4; mountpoint /work; echo ---; ls -la /work | head -30
+        <- /work is a mountpoint --- total 118 drwxr-xr-x 2 root root 0 Dec 4 04:06 . drwxr-xr-x 1 root root 4096 Dec 4 0
+   35 с агент вызвал terminal cd /work && grep -rl --include='*.py' -e 'TODO' . | sed 's|^\./||' | sort > /tmp/todo.txt; wc -l /tmp/todo.txt; cat /tmp/todo.txt
+        <- 24 /tmp/todo.txt cli/server/tolive.py cli/zuzugege/src/tegege/loro.py components/bafove/lige.py components/baf
+   38 с агент вызвал terminal cd /work && echo "py files: $(find . -type f -name '*.py' | wc -l)"; echo "grep -i todo files:"; grep -rli --include='*.py' 'todo' . | wc -l; grep -rl
+        <- py files: 71 grep -i todo files: 43 0a1,5 > cli/config/fomirite/kaximapapa.py > cli/internal/tetote.py > cli/s ошибка
+   42 с агент вызвал terminal cd /work && for f in cli/internal/tetote.py cli/config/fomirite/kaximapapa.py papa/server/dorinexi.py components/test/vedo.py; do echo "== $f"; grep -
+        <- == cli/internal/tetote.py 44: None req node warn from private impl todo, 55: start build nene_id from private 
+   44 с агент вызвал terminal cd /work && for f in $(head -8 /tmp/todo.txt); do echo "== $f"; grep -n 'TODO' "$f" | head -3; done
+        <- == cli/server/tolive.py 28:# TODO: handle the empty case == cli/zuzugege/src/tegege/loro.py 299:# TODO: handle
+   47 с агент вызвал terminal cd /work && echo "comment todo (any case):"; grep -rlni --include='*.py' -E '#[[:space:]]*todo' . | sed 's|^\./||' | sort | wc -l; echo "standalone wo
+        <- comment todo (any case): 24 standalone word todo any case: 3 ./cli/internal/tetote.py:44: None req node warn f
+   52 с агент вызвал terminal cd /work && python3 - <<'EOF' import os hits=[] for root, dirs, files in os.walk('/work'): for n in files: if n.endswith('.py'): p=os.path.join(root,n
+        <- walk hits: 24 listed: 24 identical: True dupes in file: False
+   56 с агент вызвал terminal cd /work && while IFS= read -r p; do [ -f "$p" ] || echo "MISSING $p"; done < /tmp/todo.txt; echo "all paths ok"; echo; cat -n /tmp/todo.txt | tail -3
+        <- all paths ok 22 server/storage/satebage.py 23 teba/views/app/xixivelo.py 24 teba/views/config/basavesa.py /wor
+
+  ответ агента Готово. Папка смонтирована в /work (S24 с отложенной записью, сервер ar02d-server:7070), протокол отдаёт дерево из памяти. Найдено 24 Python-файла с маркером TODO (все — комментарии вида `# TODO: ...`). Пути относительно /work записаны по одному в строке в /tmp/todo.txt: cli/server/tolive.py cli/zuzugege/src/tegege/loro.py components/bafove/lige.py components/bafove/mirifo.py components/bafove/tox
+  время 58 с, токенов 269945
+
+== Программная проверка задачи 1 ==
+$ grep ar02mount /proc/mounts  в песочнице агента
+  ar02mount /work fuse rw,nosuid,nodev,relatime,user_id=0,group_id=0,max_read=131072 0 0
+  в ответе агента строк 24
+$ check_tasks.py todo --user-root /data --answer /tmp/todo.txt  на машине пользователя
+  проверка пройдена {"task": "todo", "ok": true, "errors": [], "expected": 24, "found": 24}
+
+== Правки видны в обе стороны ==
+$ человек дописывает строку в /data/pkg/mod0.py
+  агент видит правку в /work/pkg/mod0.py через 0.0 с, с учетом вызова docker exec
+$ агент пишет /work/agent-note.txt
+  файл у человека в /data через 0.0 с
+
+== Задача 2 на обычном языке ==
+  Сравни выращенный протокол с baseline при RTT 80 мс на сценарии session и сохрани JSON-итог сравнения в /tmp/bench.json.
+
+    4 с агент вызвал terminal навык ls -la /root/.hermes/skills/workdir-mount && ls -la /root/.hermes/skills/workdir-mount/scripts
+        <- total 44 drwxr-xr-x 4 root root 4096 Nov 15 17:58 . drwxr-xr-x 1 root root 4096 Dec 4 04:06 .. -rw-r--r-- 1 ro
+    4 с агент вызвал terminal python3 --version; python3 -c "import sys; print(sys.executable)"
+        <- Python 3.14.10 /usr/local/bin/python3
+    6 с агент вызвал terminal навык cd /root/.hermes/skills/workdir-mount && python3 scripts/mount.py bench --help
+        <- usage: mount.py bench [-h] [--scenario SCENARIO] [--rtt RTT] [--loss LOSS] [--bandwidth BANDWIDTH] [--trees TR
+   10 с агент вызвал terminal навык cd /root/.hermes/skills/workdir-mount && grep -n "protocols\|scenario\|speedup" scripts/mount.py | head -50
+        <- 10:python mount.py bench --scenario session --rtt 80 81:def _spec(tree_seed: int, content_seed: int, kind: str
+   12 с агент вызвал terminal навык cd /root/.hermes/skills/workdir-mount && python3 scripts/mount.py bench --scenario session --rtt 80 --protocols baseline,s24 | tee /tmp/bench.json; ec
+        <- {"scenario": "session", "rtt_ms": 80.0, "loss": 0.0, "bandwidth_mbit": 50, "trees": 1, "vs_baseline": {"s24": 
+   13 с агент вызвал read_file {"path": "/tmp/bench.json"}
+        <- {"content": "1|{\"scenario\": \"session\", \"rtt_ms\": 80.0, \"loss\": 0.0, \"bandwidth_mbit\": 50, \"trees\":
+
+  ответ агента Готово. Сценарий `session`, RTT 80 мс, протоколы baseline vs s24 (S24 — выращенный на арене вариант; дефолт bench). Результат: S24 быстрее baseline в 6,736 раза (среднее геометрическое по примерам), нарушений гейтов 0, примеров 1. JSON сохранён в /tmp/bench.json (валидный, 160 байт): {"scenario": "session", "rtt_ms": 80.0, "loss": 0.0, "bandwidth_mbit": 50, "trees": 1, "vs_baseline": {"s24": {"spe
+  время 14 с, токенов 107091
+
+== Программная проверка задачи 2 ==
+$ check_tasks.py bench --answer /tmp/bench.json  повторяет замер и сверяет
+  проверка пройдена {"task": "bench", "ok": true, "errors": [], "speedup": 6.736, "repeat": 6.735}
+
+  итог дописан в results/skill/demo-0412/demo.jsonl, ход агента в results/skill/demo-0412/demo-logs

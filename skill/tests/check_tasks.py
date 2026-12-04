@@ -22,7 +22,7 @@ def mounted(fsname: str = "ar02mount") -> bool:
         return False
 
 
-def check_todo(a: argparse.Namespace) -> list[str]:
+def check_todo(a: argparse.Namespace) -> tuple[list[str], dict]:
     errors = []
     root = Path(a.user_root)
     want = sorted(str(p.relative_to(root)) for p in root.rglob("*.py")
@@ -33,10 +33,10 @@ def check_todo(a: argparse.Namespace) -> list[str]:
         errors.append(f"список не совпал. Лишние {sorted(set(got) - set(want))[:5]}, нет {sorted(set(want) - set(got))[:5]}")
     if a.require_mount and not mounted():
         errors.append("папка не смонтирована через ar02mount")
-    return errors
+    return errors, {"expected": len(want), "found": len(got)}
 
 
-def check_bench(a: argparse.Namespace) -> list[str]:
+def check_bench(a: argparse.Namespace) -> tuple[list[str], dict]:
     errors = []
     r = json.loads(Path(a.answer).read_text())
     s24 = r.get("vs_baseline", {}).get("s24", {})
@@ -49,7 +49,7 @@ def check_bench(a: argparse.Namespace) -> list[str]:
     ref = json.loads(out.stdout.strip().splitlines()[-1])["vs_baseline"]["s24"]["speedup"]
     if abs(ref - s24.get("speedup", 0)) > 0.1 * ref:
         errors.append(f"ускорение {s24.get('speedup')} не совпало с повтором {ref}")
-    return errors
+    return errors, {"speedup": s24.get("speedup"), "repeat": ref}
 
 
 def main() -> None:
@@ -59,8 +59,8 @@ def main() -> None:
     p.add_argument("--user-root")
     p.add_argument("--require-mount", action="store_true")
     a = p.parse_args()
-    errors = check_todo(a) if a.task == "todo" else check_bench(a)
-    print(json.dumps({"task": a.task, "ok": not errors, "errors": errors}, ensure_ascii=False))
+    errors, details = check_todo(a) if a.task == "todo" else check_bench(a)
+    print(json.dumps({"task": a.task, "ok": not errors, "errors": errors, **details}, ensure_ascii=False))
     sys.exit(1 if errors else 0)
 
 
