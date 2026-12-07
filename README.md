@@ -29,6 +29,8 @@ Baseline, классический протокол и решения трех �
 
 После кампании я разобрал S24 и проверил его вне симулятора ([solution.md](docs/solution.md)). Абляция показала, что балл держат снимок дерева, пачки с предвыборкой и сжатие. На Linux с настоящим FUSE и задержкой через `tc netem` чтение подтвердилось, find быстрее baseline в 49-2500 раз, grep в 7-37 раз, среднее геометрическое по всем 20 замерам 11,3. Запись через FUSE у S24 не ускоряется вовсе. Арена пропустила отложенную запись, исследователь счел ее невозможной. Мой вариант S24 с ней дает на train около 11,4 и пишет через FUSE в 17-26 раз быстрее S24. На private он не мерился. Решение упаковано в навык [skill/](skill) с командами serve, mount и bench. Агент Hermes на DeepSeek V4.1 Flash решил с навыком обе тестовые задачи за 0,005 $. 03.12 я повторил эту проверку на текущей версии с s24wb по умолчанию, обе задачи снова решены, [agent-0312](results/skill/agent-0312). Трасса его операций через монтирование показала, что настоящий агент почти только спрашивает о файлах, 97% из 68 899 операций. Проигранная в симуляторе при RTT 80 мс, она дает S24 в 883 раза быстрее baseline и в 3,8 раза быстрее классического протокола. В навык добавлено переподключение после обрыва связи, в симуляторе обрывов нет. Проверка полным обрывом на Linux показала, что клиент 18 с отдавал из буфера уже измененный файл, пока TCP не заметил обрыв. Аренда свежести через ping и pong убрала это. Проверка конфликта на Linux 03.12 нашла вторую дыру. При заминке связи короче 5 с запись агента приходила позже правки человека и затирала ее. Теперь сервер сверяет каждую запись, версия агента ложится рядом отдельным файлом ([scripts/linux_check](scripts/linux_check/README.md#конфликт-и-падение-mount)). Еще в навыке есть предел памяти на прочитанные файлы. 03.12 навык проверен по настоящему интернету. `serve` работал на арендованных серверах в Европе и в США, мост на ноутбуке. Вариант с отложенной записью быстрее протокола без памяти в 9,9 раза при задержке 176 мс и в 10,6 раза при 360 мс, S24 в 6,3 и 7,7 раза, вывод везде совпал с локальной копией ([solution.md](docs/solution.md#по-настоящему-интернету), [results/wan](results/wan/summary.json)).
 
+07.12 навык проверен в той раскладке, для которой он сделан. Папка на ноутбуке, агент Hermes на сервере в Google Cloud, между ними 148 мс. Агент сам смонтировал папку и нашел 24 файла из 24. Обход папки быстрее протокола без памяти в 411 раз, поиск текста в 25 раз, правку с ноутбука сервер видит через 0,49 с ([демо](#демо)). Эта проверка нашла три слабых места, которых нет в симуляторе. После правки человека S24 спрашивал размер файла по сети при каждом обращении, чтение шло 1,5 с, в s24wb стало 0,5 с. Потерянное событие о правке теперь находит сверка папки. К папке из 100 тысяч файлов навык не подключался, теперь подключается за 6 с. Все три случая закрыты и покрыты тестами ([solution.md](docs/solution.md#на-настоящем-сервере)).
+
 Вторая кампания `ar02-repeat-20261118` прошла 18-19.11.2026 в тех же условиях, это контроль разброса между запусками. 30 решений за 10,5 часа, 5,15 $. AUC по public 126,70, лучший public 7,04, private победителя S25 6,87. Арена снова нашла снимок дерева с уведомлениями и сжатие, но не крупные пачки чтений. Зато она сама нашла отложенную запись, которую первая кампания пропустила. Разбор в [evolution.md](docs/evolution.md#вторая-кампания), выгрузки в [results/repeat](results/repeat), кампания в [case/campaigns/ar02-repeat-20261118](case/campaigns/ar02-repeat-20261118).
 
 Третья кампания `ar02-shift-20261119` это бонус B-5.3. Она стартует от классического протокола и ищет на новом train с другим сидом, public, private и метрика прежние. Прошла 19-20.11.2026, 30 решений за 8,5 часа в двух запусках. AUC по public 99,93, лучший public 5,15, private победителя S30 5,94. Описание всего дерева с уведомлениями она не нашла и развивала сверку версий, которую дал старт. Разбор в [evolution.md](docs/evolution.md#третья-кампания), выгрузки и сравнение трех кривых в [results/shift](results/shift), кампания в [case/campaigns/ar02-shift-20261119](case/campaigns/ar02-shift-20261119).
@@ -44,9 +46,40 @@ Baseline, классический протокол и решения трех �
 | Трасса протокола | каждое сообщение S24 на примере с поиском при 80 мс, [trace-s24-t00-grep.json](results/main/trace-s24-t00-grep.json). По ней сделан слайд со сценарием по шагам |
 | Трасса настоящего агента | 68 899 операций Hermes через монтирование, [mount-trace.jsonl](results/skill/agent-logs/mount-trace.jsonl), ее проигрыш в симуляторе [replay.json](results/skill/replay.json) |
 | Ход агента в демо | каждый вызов инструмента и итог программной проверки, [demo-0412](results/skill/demo-0412) |
+| Демо на настоящем сервере | папка на ноутбуке, агент на сервере в Google Cloud. [Видео](docs/demo-remote.mp4), [запись терминала](docs/demo-remote.cast), [замеры трех прогонов](results/skill/remote-0712/demo.jsonl), [ход агента](results/skill/remote-0712/demo-logs), [папка из 100 тысяч файлов](results/skill/remote-0712/big-folder.json) |
 | Проверки вне симулятора | [Linux с FUSE](results/linux), [интернет](results/wan/summary.json), [агент Hermes](results/skill/agent-0312), шум, абляция и свежие деревья в [results/checks](results/checks) |
 
 ## Демо
+
+### На настоящем сервере
+
+Папка лежит на ноутбуке, агент работает на сервере в Google Cloud в Финляндии. Между ними обычный интернет, 148 мс туда и обратно. Агент Hermes на модели курса получает задачу обычным текстом, сам монтирует папку ноутбука навыком и решает ее. Ответ проверяет программа. Потом скрипт сравнивает протокол модели с протоколом без памяти по той же сети и меряет, за сколько правка доходит в обе стороны.
+
+![Демо на настоящем сервере](docs/demo-remote.gif)
+
+Видео целиком в [demo-remote.mp4](docs/demo-remote.mp4). Оно идет минуту, паузы ожидания сокращены, настоящее время написано в шапке кадра.
+
+| Что мерил, прогон 07.12.2026 | Протокол без памяти | Навык |
+|---|---|---|
+| обход папки из 39 файлов | 18,5 с | 0,045 с |
+| поиск текста по этой папке | 55,1 с | 2,19 с |
+| правка на ноутбуке видна на сервере через | 1,50 с | 0,49 с |
+| агент ждет свою запись | 1,01 с | 0,008 с |
+| запись агента лежит на ноутбуке через | 0,93 с | 0,11 с |
+
+Агент нашел 24 файла из 24. Часы ноутбука и сервера скрипт сверяет перед замерами, погрешность не больше 0,07 с. Три прогона подряд дали близкие числа, они в [demo.jsonl](results/skill/remote-0712/demo.jsonl).
+
+```bash
+skill/tests/remote/vm.sh up          # один раз, сервер в Google Cloud, около 0,07 $ в час, нужен gcloud
+skill/tests/remote/demo.py           # все шаги, около 3 минут, задача агента стоит меньше цента
+skill/tests/remote/demo.py --live    # потом править файлы самому и видеть задержку каждой правки
+skill/tests/remote/demo.py --no-agent --dir ~/my/project   # своя папка, без агента и без ключа модели
+skill/tests/remote/vm.sh stop        # выключить сервер
+```
+
+Сервер ходит к ноутбуку через обратный туннель SSH, наружу ноутбук ничего не открывает. Подходит и свой сервер с Linux, Docker и `/dev/fuse`, как его подключить, написано в начале [vm.sh](skill/tests/remote/vm.sh). На серверах без FUSE, например в контейнерах RunPod, папку смонтировать нельзя, там навык проверялся в обратной раскладке, см. [scripts/wan_check](scripts/wan_check/README.md).
+
+### В Docker на одной машине
 
 Агент Hermes на модели курса получает задачу обычным текстом, сам монтирует папку навыком и решает ее. Потом программа проверяет ответ, а человек и агент правят файлы с двух сторон. Сервер и агент работают в разных контейнерах и видят друг друга только по сети. Нужны Docker и ключ OpenRouter в `~/.ar02/openrouter.key`, прогон занимает около 2 минут и стоит меньше цента.
 
@@ -78,7 +111,7 @@ OUT=results/skill/demo-0412/demo.jsonl skill/tests/agent/demo.sh   # сохра�
 | B-6.5 | переобучение, train, public и private | [evolution.md](docs/evolution.md#переобучение-и-шум), [свежие деревья](results/checks/fresh-trees.json) |
 | B-6.6 | результат на private | [evolution.md](docs/evolution.md#private), [private.json](results/main/private.json), таблица выше |
 | B-7 | экспертиза | [solution.md](docs/solution.md), проверка [на Linux](docs/solution.md#на-настоящем-linux), [по интернету](docs/solution.md#по-настоящему-интернету) и [нагрузкой агента](docs/solution.md#нагрузка-настоящего-агента) |
-| B-8 | навык и проверка агентом | [SKILL.md](skill/SKILL.md), [requirements.txt](skill/requirements.txt), [тесты и задачи для агента](skill/tests/README.md), [результат агента](results/skill/agent-check.jsonl), [демо](#демо) и [его прогон 04.12](results/skill/demo-0412) |
+| B-8 | навык и проверка агентом | [SKILL.md](skill/SKILL.md), [requirements.txt](skill/requirements.txt), [тесты и задачи для агента](skill/tests/README.md), [результат агента](results/skill/agent-check.jsonl), [демо](#демо), [его прогон 04.12](results/skill/demo-0412) и [прогон на настоящем сервере 07.12](results/skill/remote-0712) |
 | B-9 | рассказ | [слайды](docs/slides-final.pdf), [текст выступления](docs/talk-final.md), [план и вопросы](docs/talk.md) |
 
 ## Как это устроено
@@ -136,10 +169,15 @@ RATE=5mbit LOSS=1 scripts/linux_check/run.sh results/linux/check-t03-slow-lease.
 scripts/linux_check/outage.sh results/linux/outage.jsonl "s24 s24wb" 30 && python3 scripts/linux_check/outage_summary.py results/linux/outage.jsonl   # полный обрыв
 uv run python scripts/wan_check/bench.py --server IP:PORT --protocol s24wb --token-file token --site eu --out results/wan/wan.jsonl   # по интернету, serve на сервере
 uv run python scripts/wan_check/summary.py results/wan/wan.jsonl results/wan/summary.json > results/wan/summary.txt
-uv run --with pytest pytest skill/tests -q                                                      # навык на S24 по TCP на диске, обрыв связи, аренда свежести, предел памяти и журнал записей, 26 тестов и 1 пропуск
-AR02_PROTOCOL=s24wb uv run --with pytest pytest skill/tests -q                                  # то же для s24wb, протокола по умолчанию, 27 тестов
+uv run --with pytest pytest skill/tests -q                                                      # навык на S24 по TCP на диске, обрыв связи, аренда свежести, предел памяти и журнал записей, сверка папки, 32 теста и 2 пропуска
+AR02_PROTOCOL=s24wb uv run --with pytest pytest skill/tests -q                                  # то же для s24wb, протокола по умолчанию, 34 теста
 skill/tests/agent/run_agent.sh results/skill/agent-check.jsonl                                  # агент Hermes, нужны Docker и ключ OpenRouter
-skill/tests/agent/demo.sh                                                                       # демо для защиты, тот же агент с выводом каждого шага
+skill/tests/agent/demo.sh                                                                       # демо в Docker на одной машине, тот же агент с выводом каждого шага
+skill/tests/remote/vm.sh up && skill/tests/remote/demo.py --out results/skill/remote-0712/demo.jsonl   # демо на настоящем сервере, нужен gcloud
+skill/tests/remote/vm.sh ssh 'docker run --rm ar02-mount:local python /skill/tests/remote/big_folder.py 100000'   # папка из 100 тысяч файлов, на сервере
+python3 scripts/record_cast.py docs/demo-remote.cast -- skill/tests/remote/demo.py              # запись терминала для видео
+uv run python scripts/cast_to_video.py docs/demo-remote.cast docs/demo-remote.mp4 --title "Папка на ноутбуке, агент на сервере в Google Cloud" --gif docs/demo-remote.gif --max-gap 1.6 --section-pause 3   # видео из записи, нужен ffmpeg
+uv run python scripts/evaluate.py --candidate case/ways/s24-writeback --data case/dataset/train.jsonl --jobs 6 --out results/checks/s24wb-train-0712.jsonl   # s24wb на train после правки 07.12
 uv run python scripts/replay_agent_trace.py results/skill/agent-logs/mount-trace.jsonl results/skill/replay.json
 uv run python scripts/trace_messages.py train-t00-grep-rtt80-loss1 case/campaigns/ar02-main-20261112/finalists/S24 results/main/trace-s24-t00-grep.json   # трасса сообщений S24 для слайда со сценарием
 uv run python scripts/campaign_report.py --export results/main/export.json --curve results/main/curve-public.json --out results/main --train-data case/dataset/train.jsonl
