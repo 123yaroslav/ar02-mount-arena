@@ -196,6 +196,8 @@ class Client:
         self.pre = {}
         # gen: путь -> поколение. Растет при инвалидации и при своей мутации.
         self.gen = {}
+        # stat_gen: req -> поколение пути, когда stat ушел на сервер
+        self.stat_gen = {}
         self.wanted = set()  # (путь, смещение), запрошенные и еще не пришедшие
         self.inflight = {}  # req -> [(path, off, size, gen)]
         self.marks = {}  # req -> (t_send, open_at_send)
@@ -819,6 +821,10 @@ class Client:
         req = self._emit(header, op.get("data", b""))
         self.waiting[req] = op_id
         self.ops[op_id] = op
+        if kind == "stat":
+            path = norm(op.get("path"))
+            if path is not None:
+                self.stat_gen[req] = self.gen.get(path, 0)
 
     # --- отложенная запись ---------------------------------------------------
     def _file(self, path):
@@ -1054,6 +1060,7 @@ class Client:
                 self._retry()
             return
         self._observe(req, self.env.now(), len(payload))
+        sent_gen = self.stat_gen.pop(req, None)
         if req in self.async_reqs:
             self._async_done(req, header)
             return
@@ -1080,7 +1087,37 @@ class Client:
                 dst = norm(op.get("dst"))
                 if dst is not None:
                     self._invalidate(dst)
+        if sent_gen is not None and op is not None and header.get("ok"):
+            path = norm(op.get("path"))
+            if path is not None and self.gen.get(path, 0) == sent_gen:
+                self._learn_stat(path, header)
         self.env.reply(op_id, header)
+
+    def _learn_stat(self, path: str, header: dict) -> None:
+        """Запомнить ответ сервера на stat до следующего сообщения о правке.
+
+        S24 после сообщения о правке забывает путь и больше его не запоминает, каждый
+        следующий stat снова идет на сервер. В симуляторе агент спрашивает о файле один
+        раз, и это незаметно. Ядро Linux перед одним чтением спрашивает 4-5 раз. Проверка
+        на настоящем сервере при задержке 147 мс показала 7 кругов по сети на одно чтение
+        правленого файла, 1,5 с вместо 0,5 с.
+
+        Это безопасно. Сообщения по соединению идут по порядку, поэтому сообщение о
+        следующей правке придет после этого ответа и снова сотрет запись. Ответ, во время
+        ожидания которого путь менялся, не запоминается, это проверяет поколение.
+        """
+        kind = header.get("type")
+        if kind == "dir":
+            entry = ("d",)
+        elif kind == "file":
+            entry = ("f", int(header.get("size", 0)))
+        else:
+            return
+        self.meta[path] = entry
+        bucket = self.kids.get(parent_of(path))
+        if bucket is not None:
+            bucket[base_of(path)] = (entry[0], entry[1] if entry[0] == "f" else 0)
+        self._reset_order()
 
     def _take_batch(self, req, header, payload) -> None:
         items = self.inflight.pop(req)

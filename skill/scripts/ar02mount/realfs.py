@@ -24,6 +24,7 @@ Watcher сообщает серверу о правках пользовател
 
 from __future__ import annotations
 
+import contextlib
 import errno
 import logging
 import os
@@ -76,6 +77,24 @@ class RealFS:
         self.diverted: dict[tuple, str] = {}  # (сессия, путь) -> копия конфликта
         self.on_divert: Callable[[str, str | None, str], None] | None = None
         self.lock = threading.Lock()
+        self._walk: dict[str, os.stat_result] | None = None
+
+    # --- обход всей папки -------------------------------------------------
+    @contextlib.contextmanager
+    def walk_cache(self):
+        """Быстрый обход папки на время одного сообщения, им сервер собирает список всех файлов.
+
+        Протокол обходит папку парами listdir и stat. Обычный stat проверяет каждую часть
+        пути отдельным обращением к диску, на 100 тысячах файлов список собирался дольше
+        5 с, и агент не мог подключиться. Внутри этого блока listdir читает каталог одним
+        scandir и запоминает сведения о файлах, а stat берет их из памяти. Память живет
+        только до конца сообщения, поэтому устареть не успевает.
+        """
+        self._walk = {}
+        try:
+            yield
+        finally:
+            self._walk = None
 
     # --- пути -----------------------------------------------------------
     def _abs(self, path: str, allow_missing: bool = False) -> str:
@@ -103,7 +122,9 @@ class RealFS:
 
     # --- чтение ---------------------------------------------------------
     def stat(self, path: str) -> dict:
-        info = os.lstat(self._abs(path))
+        info = self._walk.get(path) if self._walk is not None else None
+        if info is None:
+            info = os.lstat(self._abs(path))
         if st.S_ISDIR(info.st_mode):
             return {"type": "dir", "size": 0, "mtime": info.st_mtime}
         if st.S_ISREG(info.st_mode):
@@ -113,7 +134,18 @@ class RealFS:
     def listdir(self, path: str) -> list[str]:
         p = self._abs(path)
         try:
-            return sorted(os.listdir(p))
+            if self._walk is None:
+                return sorted(os.listdir(p))
+            names = []
+            with os.scandir(p) as it:
+                for e in it:
+                    names.append(e.name)
+                    try:
+                        # родитель уже проверен в _abs, значит, путь до файла без ссылок
+                        self._walk[f"{path}/{e.name}" if path else e.name] = e.stat(follow_symlinks=False)
+                    except OSError:
+                        pass
+            return sorted(names)
         except OSError as e:
             raise FSError(_code(e)) from None
 
@@ -340,6 +372,123 @@ class RealFS:
             raise FSError(_code(e)) from None
 
 
+def _signature(info: os.stat_result, dir_meta: bool) -> tuple:
+    kind = st.S_IFMT(info.st_mode)
+    if kind == st.S_IFDIR and not dir_meta:
+        return (kind,)
+    return (kind, info.st_size, info.st_mtime_ns)
+
+
+def scan_tree(root: str, dir_meta: bool = True) -> dict[str, tuple]:
+    """Обход папки. Путь от корня и подпись, это тип, размер и время правки.
+
+    При dir_meta=False у каталога в подписи только тип. Время правки каталога меняется
+    от каждого файла внутри, а файлы обход видит и сам.
+    """
+    out: dict[str, tuple] = {}
+    stack = [""]
+    while stack:
+        rel = stack.pop()
+        try:
+            entries = list(os.scandir(os.path.join(root, rel) if rel else root))
+        except OSError:
+            continue
+        for e in entries:
+            path = f"{rel}/{e.name}" if rel else e.name
+            try:
+                info = e.stat(follow_symlinks=False)
+            except OSError:
+                continue
+            out[path] = _signature(info, dir_meta)
+            if e.is_dir(follow_symlinks=False):
+                stack.append(path)
+    return out
+
+
+class Sweeper:
+    """Сверка папки на случай, когда система потеряла событие о правке.
+
+    inotify теряет события при переполнении очереди, FSEvents при всплеске правок. Без
+    сверки агент видел бы старый файл, пока тот не изменится снова. Сверка раз в period
+    секунд обходит папку и сравнивает ее с тем, о чем watcher уже сообщил. Если подпись
+    файла другая, сверка ждет GRACE секунд, вдруг событие в пути, и только потом сообщает
+    сама. Так при живых событиях сверка молчит и не шлет ничего дважды.
+
+    Обход занимает не больше 5% времени. На большой папке период растет сам.
+    """
+
+    GRACE = 0.15
+
+    def __init__(self, root: str, callback: Callable[[str], None], period: float = 0.5) -> None:
+        self.root = root
+        self.callback = callback
+        self.base_period = period
+        self.period = period
+        self.scan_seconds = 0.0
+        self.hits = 0
+        self.lock = threading.Lock()
+        self.known = scan_tree(root, dir_meta=False)
+        self.stopped = threading.Event()
+        self.thread = threading.Thread(target=self._run, daemon=True)
+
+    @property
+    def max_delay(self) -> float:
+        """За сколько сверка найдет потерянное событие, в худшем случае."""
+        return self.period + self.GRACE + 2 * self.scan_seconds
+
+    def _stat(self, rel: str) -> tuple | None:
+        try:
+            return _signature(os.lstat(os.path.join(self.root, rel)), False)
+        except OSError:
+            return None
+
+    def remember(self, rel: str) -> None:
+        """Watcher сообщил о пути. Запоминаем его подпись, чтобы сверка не сообщала повторно."""
+        sig = self._stat(rel)
+        with self.lock:
+            if sig is None:
+                self.known.pop(rel, None)
+            else:
+                self.known[rel] = sig
+
+    def sweep(self) -> list[str]:
+        """Один проход. Возвращает пути, о которых сообщила сама сверка."""
+        t0 = time.monotonic()
+        cur = scan_tree(self.root, dir_meta=False)
+        self.scan_seconds = max(self.scan_seconds, time.monotonic() - t0)
+        self.period = max(self.base_period, 20 * self.scan_seconds)
+        with self.lock:
+            suspects = [p for p in cur.keys() | self.known.keys() if cur.get(p) != self.known.get(p)]
+        if not suspects or self.stopped.wait(self.GRACE):
+            return []
+        found = []
+        for path in sorted(suspects):
+            sig = self._stat(path)
+            with self.lock:
+                if self.known.get(path) == sig:
+                    continue  # событие успело прийти
+                if sig is None:
+                    self.known.pop(path, None)
+                else:
+                    self.known[path] = sig
+            found.append(path)
+        for path in found:
+            self.hits += 1
+            log.warning("сверка нашла правку без события, %s", path)
+            self.callback(path)
+        return found
+
+    def _run(self) -> None:
+        while not self.stopped.wait(self.period):
+            self.sweep()
+
+    def start(self) -> None:
+        self.thread.start()
+
+    def stop(self) -> None:
+        self.stopped.set()
+
+
 class PollWatcher:
     """Опрос дерева раз в interval секунд. Запасной вариант без внешних пакетов.
 
@@ -364,23 +513,7 @@ class PollWatcher:
 
     def _scan(self) -> dict[str, tuple]:
         t0 = time.monotonic()
-        out: dict[str, tuple] = {}
-        stack = [""]
-        while stack:
-            rel = stack.pop()
-            try:
-                entries = list(os.scandir(os.path.join(self.root, rel) if rel else self.root))
-            except OSError:
-                continue
-            for e in entries:
-                path = f"{rel}/{e.name}" if rel else e.name
-                try:
-                    info = e.stat(follow_symlinks=False)
-                except OSError:
-                    continue
-                out[path] = (st.S_IFMT(info.st_mode), info.st_size, info.st_mtime_ns)
-                if e.is_dir(follow_symlinks=False):
-                    stack.append(path)
+        out = scan_tree(self.root)
         self.scan_seconds = max(self.scan_seconds, time.monotonic() - t0)
         return out
 
@@ -401,11 +534,15 @@ class PollWatcher:
 
 
 class WatchdogWatcher:
-    """inotify на Linux, FSEvents на macOS, ReadDirectoryChangesW на Windows."""
+    """inotify на Linux, FSEvents на macOS, ReadDirectoryChangesW на Windows.
+
+    События система иногда теряет, поэтому рядом работает сверка папки, см. Sweeper.
+    sweep это ее период в секундах, 0 выключает.
+    """
 
     max_delay = 0.05  # события приходят за миллисекунды, 0,05 с это запас
 
-    def __init__(self, root: str, callback: Callable[[str], None]) -> None:
+    def __init__(self, root: str, callback: Callable[[str], None], sweep: float = 0.5) -> None:
         from watchdog.events import FileSystemEventHandler
         from watchdog.observers import Observer
 
@@ -421,6 +558,7 @@ class WatchdogWatcher:
                         outer._emit(os.fsdecode(raw))
 
         self.callback = callback
+        self.sweeper = Sweeper(root, callback, sweep) if sweep > 0 else None
         self.observer = Observer()
         self.observer.schedule(Handler(), root, recursive=True)
 
@@ -430,19 +568,26 @@ class WatchdogWatcher:
             rel = ""
         if rel.startswith(".."):
             return
-        self.callback(rel.replace(os.sep, "/"))
+        rel = rel.replace(os.sep, "/")
+        if self.sweeper is not None and rel:
+            self.sweeper.remember(rel)
+        self.callback(rel)
 
     def start(self) -> None:
         self.observer.start()
+        if self.sweeper is not None:
+            self.sweeper.start()
 
     def stop(self) -> None:
+        if self.sweeper is not None:
+            self.sweeper.stop()
         self.observer.stop()
 
 
-def make_watcher(root: str, callback: Callable[[str], None], kind: str = "auto"):
+def make_watcher(root: str, callback: Callable[[str], None], kind: str = "auto", sweep: float = 0.5):
     if kind in ("auto", "watchdog"):
         try:
-            return WatchdogWatcher(root, callback)
+            return WatchdogWatcher(root, callback, sweep)
         except ImportError:
             if kind == "watchdog":
                 raise

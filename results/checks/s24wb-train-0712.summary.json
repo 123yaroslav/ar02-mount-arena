@@ -1,0 +1,14 @@
+{
+ "score": 12.335402238887822,
+ "metric_version": "ar02-mount-speedup-v2",
+ "data": "train.jsonl",
+ "data_sha256": "7ec784dc8cb1d87a51edbd6894949899fd4fd49702fbede6fd6d379f46be3156",
+ "examples": 384,
+ "candidate_sha256": "46d98b30961082b02c2ed0713dfd36bb14626a4b1cb04f8be94b7e6e2cb128eb",
+ "solver_tokens": 0,
+ "solver_seconds": 319.419,
+ "solver_unreported_attempts": 0,
+ "judge_tokens": 0,
+ "judge_seconds": 9.436,
+ "judge_unreported_attempts": 0
+}

@@ -141,7 +141,8 @@ class ServeSession:
     """
 
     def __init__(self, root: str, listen: tuple[str, int], protocol: str = "s24",
-                 read_only: bool = False, watcher: str = "auto", token: bytes = b"") -> None:
+                 read_only: bool = False, watcher: str = "auto", token: bytes = b"",
+                 sweep: float = 0.5) -> None:
         _client_cls, self.server_cls = load_protocol(protocol)
         self.token = token
         self.fs = RealFS(root, read_only)
@@ -159,7 +160,7 @@ class ServeSession:
         self.diverted_now: list[str] = []  # пути, чьи мутации ушли в копию за текущую рамку
         self.dispatch_conn: Conn | None = None
         self.fs.on_divert = self._diverted
-        self.watcher = make_watcher(self.fs.root, self._changed, watcher)
+        self.watcher = make_watcher(self.fs.root, self._changed, watcher, sweep)
         import selectors
 
         self.loop.sel.register(self.listener, selectors.EVENT_READ, self._accept)
@@ -182,7 +183,18 @@ class ServeSession:
             return
         server = self.server_cls(env, self.fs, {"read_only": self.read_only, "staleness_seconds": 1.0})
         env.obj = server
-        conn.on_message = lambda frame: self._dispatch(conn, server, frame)
+        first = [True]
+
+        def on_message(frame: bytes) -> None:
+            if first[0]:
+                # первое сообщение сессии это запрос списка всех файлов
+                first[0] = False
+                with self.fs.walk_cache():
+                    self._dispatch(conn, server, frame)
+            else:
+                self._dispatch(conn, server, frame)
+
+        conn.on_message = on_message
         conn.on_close = lambda: self._closed(conn)
         conn.pong_extra = lambda: self.useq
         conn.on_ctrl = lambda obj: self._ctrl(conn, obj)
@@ -327,6 +339,7 @@ class Bridge:
     LEASE = 0.9  # окно свежести 1 с минус задержка watcher 0,05 с и запас
     MIN_LEASE = 0.3  # короче нельзя, ping идет раз в 0,25 с
     SILENCE = 5.0
+    HELLO_WAIT = 120.0  # список всех файлов большой папки сервер собирает дольше SILENCE
     ALREADY = {"mkdir": "EEXIST", "unlink": "ENOENT", "rmdir": "ENOENT", "rename": "ENOENT"}
 
     def __init__(self, server: tuple[str, int], protocol: str = "s24", read_only: bool = False,
@@ -599,9 +612,11 @@ class Bridge:
         if gen != self.gen or self.closed.is_set() or conn is None or conn.closed:
             return
         now = self.loop.now()
-        for seq in [k for k, t in self.pings.items() if now - t > 2 * self.SILENCE]:
+        # пока список файлов не пришел, сервер занят обходом папки и на ping не отвечает
+        silence = self.SILENCE if getattr(self.client, "ready", True) else self.HELLO_WAIT
+        for seq in [k for k, t in self.pings.items() if now - t > 2 * silence]:
             del self.pings[seq]
-        if self.pings and now - conn.last_rx > self.SILENCE and now - min(self.pings.values()) > self.SILENCE:
+        if self.pings and now - conn.last_rx > silence and now - min(self.pings.values()) > silence:
             log.warning("от сервера ни байта %.0f с, считаю связь потерянной", now - conn.last_rx)
             conn.close()  # дальше _lost и переподключение
             return

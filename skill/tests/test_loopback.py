@@ -170,3 +170,34 @@ def test_two_sessions_see_each_other(tmp_path):
         one.close()
         two.close()
         server.stop()
+
+
+@pytest.mark.skipif(PROTO != "s24wb", reason="S24 оставлен как на арене, ответ на stat запоминает только s24wb")
+def test_stat_after_user_edit_goes_to_server_once(session):
+    """После правки человека ядро Linux спрашивает размер файла 4-5 раз на одно чтение.
+
+    S24 каждый раз шел за ответом на сервер. Проверка на настоящем сервере при задержке
+    147 мс дала 1,5 с на чтение правленого файла. s24wb запоминает ответ до следующей правки.
+    """
+    root, bridge = session
+    path = "pkg2/mod06.py"
+    bridge.call({"op": "read", "path": path, "offset": 0, "size": 1 << 17})
+    (root / path).write_bytes(b"edited by user\n")
+    assert wait_until(lambda: bridge.call({"op": "stat", "path": path}).get("size") == 15, timeout=1.0, step=0.02)
+    time.sleep(0.5)  # все сообщения о правке уже пришли
+    assert bridge.call({"op": "stat", "path": path})["size"] == 15
+    assert bridge.call({"op": "stat", "path": "pkg2"})["type"] == "dir"
+    sent: list = []
+    emit = bridge.client._emit
+    bridge.client._emit = lambda header, *rest: (sent.append(header.get("op")), emit(header, *rest))[1]
+    try:
+        for _ in range(5):
+            assert bridge.call({"op": "stat", "path": path})["size"] == 15
+            assert bridge.call({"op": "stat", "path": "pkg2"})["type"] == "dir"
+    finally:
+        bridge.client._emit = emit
+    assert "stat" not in sent
+    # запомненный ответ не мешает увидеть следующую правку
+    (root / path).write_bytes(b"edited twice by user\n")
+    assert wait_until(lambda: bridge.call({"op": "stat", "path": path}).get("size") == 21, timeout=1.0, step=0.02)
+    assert bridge.call({"op": "read", "path": path, "offset": 0, "size": 100})["data"] == b"edited twice by user\n"

@@ -40,7 +40,7 @@ def cmd_serve(a: argparse.Namespace) -> None:
     root = Path(a.root).expanduser()
     if not root.is_dir():
         raise SystemExit(f"нет каталога {root}")
-    s = ServeSession(str(root), parse_addr(a.listen), a.protocol, a.ro, a.watcher, _token(a.token_file))
+    s = ServeSession(str(root), parse_addr(a.listen), a.protocol, a.ro, a.watcher, _token(a.token_file), a.sweep)
     host, port = s.address
     print(json.dumps({"serving": str(root), "listen": f"{host}:{port}", "protocol": a.protocol,
                       "read_only": a.ro, "token": bool(s.token)}), flush=True)
@@ -140,6 +140,8 @@ def main() -> None:
                    help="s24wb по умолчанию, s24 это протокол арены без отложенной записи")
     s.add_argument("--ro", action="store_true", help="только чтение, запись получает EROFS")
     s.add_argument("--watcher", default="auto", choices=["auto", "watchdog", "poll"])
+    s.add_argument("--sweep", type=float, default=0.5,
+                   help="сверка папки раз в столько секунд на случай потерянного события, 0 выключает")
     s.add_argument("--token-file", help="файл с общим секретом, иначе переменная AR02MOUNT_TOKEN")
     s.set_defaults(func=cmd_serve)
 
