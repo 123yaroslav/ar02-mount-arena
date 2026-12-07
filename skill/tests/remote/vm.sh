@@ -81,7 +81,7 @@ up)
       sudo usermod -aG docker ar02; test -e /dev/fuse && echo 'FUSE на сервере есть'"
   ssh -F "$CFG" -O exit ar02-remote 2>/dev/null || true   # новая сессия видит группу docker
   sync_and_build
-  echo "сервер готов, дальше skill/tests/remote/demo.sh"
+  echo "сервер готов, дальше skill/tests/remote/demo.py"
   ;;
 sync) sync_and_build ;;
 ssh) shift; vm "$@" ;;
